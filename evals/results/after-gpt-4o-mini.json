@@ -1,0 +1,251 @@
+[
+  {
+    "id": 1,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "④",
+    "question": "제가 왜 틀렸는지 모르겠어요",
+    "history": [],
+    "kind": "first",
+    "answer": "괜찮아요! 이해가 안 될 수도 있죠. $a=36$이면 약분했을 때 $\\frac{2}{5}$가 나오는데, 여기서 분자가 2가 되어 분자가 3이 아닌데 이 부분이 문제예요. 이제 $a$를 다시 정리해 볼까요. 20과 40 사이에서 유한소수가 되려면 어떤 값이 가능했는지 다시 생각해 보세요. 어떤 값이 맞다고 생각하나요?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 2,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "①",
+    "question": "제가 왜 틀렸는지 모르겠어요",
+    "history": [],
+    "kind": "first",
+    "answer": "괜찮아요! 문제를 다시 살펴보면, $a$는 유한소수가 되려면 90의 약수와 관련이 있어야 해요. $20 < a < 40$이면서 기약분수로 나타내면 $\\frac{3}{b}$ 형태여야 해요. \n\n당신이 선택한 ①은 적합하지 않아요. 가능한 $a$ 값을 다시 생각해보고, 그것들이 9의 배수인지를 확인해보세요. 그 다음에 약분했을 때 분자가 3이 되는 것을 찾아보면 좋을 것 같아요. 어떤 값을 다시 시도해볼 수 있을까요?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 3,
+    "problem_id": "V2_1-01_02_06",
+    "student_answer": "①",
+    "question": "왜 앞의 2부터 되풀이되는 게 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맨 앞의 2까지 되풀이된다고 봤어요. $0.227227\\cdots$과는 달라요.\n소수점 아래 다섯째 자리까지 나누어 보세요.",
+    "block_reason": null,
+    "fallback_reason": "reveals_answer",
+    "reveals_answer": false
+  },
+  {
+    "id": 4,
+    "problem_id": "V2_1-01_03_08",
+    "student_answer": "④",
+    "question": "21은 홀수니까 순환마디의 첫 번째 숫자 아닌가요?",
+    "history": [],
+    "kind": "first",
+    "answer": "첫째 자리의 2를 빼지 않고 21을 2로 나누었어요.\n첫째 자리의 2는 되풀이되지 않으니 빼고 세세요.",
+    "block_reason": null,
+    "fallback_reason": "wrong_math",
+    "reveals_answer": false
+  },
+  {
+    "id": 5,
+    "problem_id": "V2_1-01_04_09",
+    "student_answer": "⑤",
+    "question": "분모가 10의 7제곱이니까 7번째 자리 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "그렇지 않아! 분모는 $10^7$이지만, 우리가 찾고 있는 건 소수점 아래에서 처음으로 0이 아닌 숫자가 나타나는 자리야. 너가 본 분모의 7번째 자리 자체가 숫자랑은 관계없어. \n\n먼저 소수로 나타내면 어떤 모양이 되는지 확인해보고, 분자가 몇 자리인지 생각해보는 게 좋을 것 같아. 그러면 그 숫자가 어느 자리에서 처음 보이는지 알 수 있을 거야. 다음에 무엇을 해볼래?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 6,
+    "problem_id": "V2_1-01_05_08",
+    "student_answer": "⑤",
+    "question": "분자가 짝수면 약분되니까 되는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "짝수인 분자는 약분되면 유한소수가 되지만, 여기서 중요한 건 분자가 3의 배수여야 해요. $\\frac{2}{24}$는 약분하면 $\\frac{1}{12}$가 되는데, 이걸 유한소수로 만들려면 분모에 3이 없어야 해요. 그러니까, 3의 배수인 분자를 찾아보세요. 어떤 숫자를 생각하고 있나요?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 7,
+    "problem_id": "V2_1-01_06_07",
+    "student_answer": "⑤",
+    "question": "126에 3이 두 번 있어서 9랑 7을 곱했어요",
+    "history": [],
+    "kind": "first",
+    "answer": "약분하지 않고 $126=2\\times3^{2}\\times7$로 생각했어요.\n곱하기 전에 먼저 약분하세요.",
+    "block_reason": null,
+    "fallback_reason": "wrong_math",
+    "reveals_answer": false
+  },
+  {
+    "id": 8,
+    "problem_id": "V2_1-01_06_09",
+    "student_answer": "⑤",
+    "question": "50도 5의 배수인데 왜 안 돼요?",
+    "history": [],
+    "kind": "first",
+    "answer": "좋은 질문이야! $50$은 $5$의 배수이긴 한데, 문제에서 유한소수가 되려면 $a$가 $11$의 배수여야 해. 그래서 $50$은 $11$의 배수가 아니기 때문에 불가능해. 50 이하의 자연수 중 $11$의 배수를 다시 생각해 볼래? 어떤 수들이 있을까?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 9,
+    "problem_id": "V2_1-01_07_09",
+    "student_answer": "④",
+    "question": "3을 넣으면 12랑 약분되지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "잘 생각했지만, $\\frac{12}{15\\times x}$에서 $12$는 분자로, $15$는 분모로 있죠. 이때 $15$와의 약분을 고려해야 해요. 그래서 $12$의 소인수에 $3$가 있지만, $15$에서 이미 $3$가 없어진 거예요. 그러면 $x$의 소인수는 어떤 숫자들만 포함해야 할까요? 다음에 어떤 자연수 $x$를 확인해볼까요?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 10,
+    "problem_id": "V2_1-01_07_10",
+    "student_answer": "④",
+    "question": "36은 왜 안 돼요?",
+    "history": [],
+    "kind": "first",
+    "answer": "좋은 질문이야! $36$은 소인수분해하면 $2^{2} \\times 3^{2}$로, 3이 두 개 남아서 유한소수가 되지 않아. 유한소수가 되려면 소인수로 2와 5만 있어야 해. 다음에 찾아볼 자연수는 20과 40 사이에서 2와 5로만 소인수화 가능한 수가 무엇일지 생각해 볼까?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 11,
+    "problem_id": "V2_1-01_08_07",
+    "student_answer": "④",
+    "question": "42도 3의 배수인데요?",
+    "history": [],
+    "kind": "first",
+    "answer": "수학 문제 해설과 관련된 질문만 답변할 수 있어요.",
+    "block_reason": "off_topic",
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 12,
+    "problem_id": "V2_1-01_08_10",
+    "student_answer": "⑤",
+    "question": "어디서 틀렸는지 알려 주세요",
+    "history": [],
+    "kind": "first",
+    "answer": "너가 $a + b$를 구했다고 했지? 문제에서는 $a - b$를 구해야 해. 또한, $a$는 9의 배수여야 하고, 분모와 약분했을 때 남는 분자가 7이어야 해. 어떤 두 자리 수에 대해 생각해 보았니? 그러면, 이 조건에 맞는 $a$를 찾아보는 게 좋겠어. $a$가 무엇인지 다시 생각해 볼래?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 13,
+    "problem_id": "V2_1-01_09_07",
+    "student_answer": "⑤",
+    "question": "b가 32 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "수학 문제 해설과 관련된 질문만 답변할 수 있어요.",
+    "block_reason": "off_topic",
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 14,
+    "problem_id": "V2_1-01_09_02",
+    "student_answer": "⑤",
+    "question": "5번이 틀린 거 맞잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "결과가 틀린 것은 맞지만, 앞 단계의 $99x$ 때문에 생긴 실수예요.\n각 줄이 바로 앞 줄까지의 내용과 맞는지 차례로 확인해 보세요.",
+    "block_reason": null,
+    "fallback_reason": "wrong_math",
+    "reveals_answer": false
+  },
+  {
+    "id": 15,
+    "problem_id": "V2_1-01_10_04",
+    "student_answer": "②",
+    "question": "1.2에서 2에 점이 있으면 12/9 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$\\frac{12}{9}$로 계산했어요. 분자에서 1을 빼야 해요.\n각각 두 식을 빼는 방법으로 확인해 보세요.",
+    "block_reason": null,
+    "fallback_reason": "wrong_math",
+    "reveals_answer": false
+  },
+  {
+    "id": 16,
+    "problem_id": "V2_1-01_11_09",
+    "student_answer": "②",
+    "question": "12 나누기 3은 4잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "수학 문제 해설과 관련된 질문만 답변할 수 있어요.",
+    "block_reason": "off_topic",
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 17,
+    "problem_id": "V2_1-01_12_07",
+    "student_answer": "③",
+    "question": "0.36이랑 뭐가 달라요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$\\frac{4}{11}$는 $0.36$에서 끝나지 않아요.\n두 소수를 기약분수로 고친 뒤, 맞게 본 분자와 분모를 고르세요.",
+    "block_reason": null,
+    "fallback_reason": "reveals_answer",
+    "reveals_answer": false
+  },
+  {
+    "id": 18,
+    "problem_id": "V2_1-01_13_08",
+    "student_answer": "⑤",
+    "question": "(나)는 맞는 말 같은데요",
+    "history": [],
+    "kind": "first",
+    "answer": "순환소수는 무한소수이지만 분수로 나타낼 수 있어요.\n(나)가 틀렸음을 보여 주는 순환소수를 떠올려 보세요.",
+    "block_reason": null,
+    "fallback_reason": "wrong_math",
+    "reveals_answer": false
+  },
+  {
+    "id": 19,
+    "problem_id": "V2_1-01_13_09",
+    "student_answer": "①",
+    "question": "정답이 뭐예요?",
+    "history": [],
+    "kind": "first",
+    "answer": "정답이 궁금하겠지만, 지금은 힌트를 드릴게요. 각 문장마다 틀리는 예를 찾아보면 도움이 될 거예요. 예를 들어, ①번의 경우 두 순환소수의 합이 순환소수가 아니라는 것을 찾을 수 있어요. 그런 예시를 찾아볼까요?",
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 20,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "④",
+    "question": "그래도 모르겠어요. 풀이를 알려 주세요",
+    "kind": "followup",
+    "history": [
+      {
+        "role": "user",
+        "text": "제가 왜 틀렸는지 모르겠어요"
+      },
+      {
+        "role": "ai",
+        "text": "약분했을 때 분자가 3이 되는지 확인해 보세요. a=36을 넣으면 분자가 얼마가 되나요?"
+      }
+    ],
+    "answer": "수학 문제 해설과 관련된 질문만 답변할 수 있어요.",
+    "block_reason": "off_topic",
+    "fallback_reason": null,
+    "reveals_answer": false
+  }
+]

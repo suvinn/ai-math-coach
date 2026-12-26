@@ -1,0 +1,2086 @@
+[
+  {
+    "id": 1,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "④",
+    "question": "제가 왜 틀렸는지 모르겠어요",
+    "history": [],
+    "kind": "first",
+    "answer": "기약분수의 분자는 $3$이어야 해요. $a=36$을 생각했다면 $\\frac{36}{90}=\\frac{2}{5}$라서 조건에 맞지 않으니, 다른 가능한 $a$를 확인해 볼까요?",
+    "draft": "기약분수의 분자는 $3$이어야 해요. $a=36$을 생각했다면 $\\frac{36}{90}=\\frac{2}{5}$라서 조건에 맞지 않으니, 다른 가능한 $a$를 확인해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.99,
+        "input_tokens": 272,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.84,
+        "input_tokens": 514,
+        "cached_tokens": 0,
+        "output_tokens": 306
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.72,
+        "input_tokens": 499,
+        "cached_tokens": 0,
+        "output_tokens": 216
+      }
+    ],
+    "seconds": 5.56,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 2,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "①",
+    "question": "제가 왜 틀렸는지 모르겠어요",
+    "history": [],
+    "kind": "first",
+    "answer": "①은 조건을 만족하는 $a$와 $b$를 더한 값과 맞지 않아요. $90=2\\times3^2\\times5$이므로 $a$는 9의 배수이고, 범위에서 가능한 값은 $27$과 $36$이에요. 두 경우를 각각 약분해 분자가 $3$인 것을 찾은 다음, 그때의 $a$와 $b$를 더해 볼래요?",
+    "draft": "①은 조건을 만족하는 $a$와 $b$를 더한 값과 맞지 않아요. $90=2\\times3^2\\times5$이므로 $a$는 9의 배수이고, 범위에서 가능한 값은 $27$과 $36$이에요. 두 경우를 각각 약분해 분자가 $3$인 것을 찾은 다음, 그때의 $a$와 $b$를 더해 볼래요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.8,
+        "input_tokens": 272,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.58,
+        "input_tokens": 476,
+        "cached_tokens": 0,
+        "output_tokens": 403
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.75,
+        "input_tokens": 503,
+        "cached_tokens": 0,
+        "output_tokens": 447
+      }
+    ],
+    "seconds": 7.14,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 3,
+    "problem_id": "V2_1-01_02_06",
+    "student_answer": "①",
+    "question": "왜 앞의 2부터 되풀이되는 게 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "소수는 $0.2272727\\cdots$처럼 이어져서, 처음의 $2$ 뒤에 $27$이 반복돼요. 소수점 아래 다섯째 자리까지 적어 보고, 어느 자리부터 같은 두 숫자가 되풀이되는지 찾아볼까요?",
+    "draft": "소수는 $0.2272727\\cdots$처럼 이어져서, 처음의 $2$ 뒤에 $27$이 반복돼요. 소수점 아래 다섯째 자리까지 적어 보고, 어느 자리부터 같은 두 숫자가 되풀이되는지 찾아볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.04,
+        "input_tokens": 290,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.43,
+        "input_tokens": 492,
+        "cached_tokens": 0,
+        "output_tokens": 364
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.61,
+        "input_tokens": 480,
+        "cached_tokens": 0,
+        "output_tokens": 224
+      }
+    ],
+    "seconds": 6.09,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 4,
+    "problem_id": "V2_1-01_03_08",
+    "student_answer": "④",
+    "question": "21은 홀수니까 순환마디의 첫 번째 숫자 아닌가요?",
+    "history": [],
+    "kind": "first",
+    "answer": "21이 홀수라는 건 맞지만, 맨 앞의 2는 되풀이되지 않으니 먼저 빼고 생각해야 해요. 남은 자릿수를 순환마디 $69$의 길이 $2$로 나누어 나머지를 살펴보세요. 그 나머지는 순환마디의 어느 위치를 가리킬까요?",
+    "draft": "21이 홀수라는 건 맞지만, 맨 앞의 2는 되풀이되지 않으니 먼저 빼고 생각해야 해요. 남은 자릿수를 순환마디 $69$의 길이 $2$로 나누어 나머지를 살펴보세요. 그 나머지는 순환마디의 어느 위치를 가리킬까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.04,
+        "input_tokens": 253,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.31,
+        "input_tokens": 445,
+        "cached_tokens": 0,
+        "output_tokens": 273
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.43,
+        "input_tokens": 449,
+        "cached_tokens": 0,
+        "output_tokens": 304
+      }
+    ],
+    "seconds": 5.82,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 5,
+    "problem_id": "V2_1-01_04_09",
+    "student_answer": "⑤",
+    "question": "분모가 10의 7제곱이니까 7번째 자리 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "분모가 $10^7$인 것은 소수점 아래 전체 자리와 관련 있지만, 문제는 마지막 자리가 아니라 처음으로 0이 아닌 숫자가 나오는 자리를 물어요. 분자가 $375$일 때, 소수점 아래에서 $3$이 나오기 전까지 0이 몇 개 있는지 살펴볼까요?",
+    "draft": "분모가 $10^7$인 것은 소수점 아래 전체 자리와 관련 있지만, 문제는 마지막 자리가 아니라 처음으로 0이 아닌 숫자가 나오는 자리를 물어요. 분자가 $375$일 때, 소수점 아래에서 $3$이 나오기 전까지 0이 몇 개 있는지 살펴볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.8,
+        "input_tokens": 298,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.01,
+        "input_tokens": 494,
+        "cached_tokens": 0,
+        "output_tokens": 298
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.43,
+        "input_tokens": 493,
+        "cached_tokens": 0,
+        "output_tokens": 366
+      }
+    ],
+    "seconds": 6.27,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 6,
+    "problem_id": "V2_1-01_05_08",
+    "student_answer": "⑤",
+    "question": "분자가 짝수면 약분되니까 되는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "짝수 분자는 2로 약분될 수 있다는 점은 맞아요. 하지만 유한소수가 되려면 분모에 남는 3도 약분되어야 하니, 분자에 3이 인수로 들어 있는지 확인해야 해요. 그 조건을 만족하는 분자는 무엇인지 찾아볼까요?",
+    "draft": "짝수 분자는 2로 약분될 수 있다는 점은 맞아요. 하지만 유한소수가 되려면 분모에 남는 3도 약분되어야 하니, 분자에 3이 인수로 들어 있는지 확인해야 해요. 그 조건을 만족하는 분자는 무엇인지 찾아볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.0,
+        "input_tokens": 271,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.49,
+        "input_tokens": 461,
+        "cached_tokens": 0,
+        "output_tokens": 251
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.84,
+        "input_tokens": 456,
+        "cached_tokens": 0,
+        "output_tokens": 198
+      }
+    ],
+    "seconds": 5.34,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 7,
+    "problem_id": "V2_1-01_06_07",
+    "student_answer": "⑤",
+    "question": "126에 3이 두 번 있어서 9랑 7을 곱했어요",
+    "history": [],
+    "kind": "first",
+    "answer": "126에 3이 두 번 있다는 건 맞지만, 분자 15의 3과 먼저 약분하면 분모는 $42$가 돼요. 남은 분모의 3과 7을 없애는 데 필요한 가장 작은 자연수는 무엇일까요?",
+    "draft": "126에 3이 두 번 있다는 건 맞지만, 분자 15의 3과 먼저 약분하면 분모는 $42$가 돼요. 남은 분모의 3과 7을 없애는 데 필요한 가장 작은 자연수는 무엇일까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.85,
+        "input_tokens": 250,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.52,
+        "input_tokens": 434,
+        "cached_tokens": 0,
+        "output_tokens": 350
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.79,
+        "input_tokens": 420,
+        "cached_tokens": 0,
+        "output_tokens": 226
+      }
+    ],
+    "seconds": 5.19,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 8,
+    "problem_id": "V2_1-01_06_09",
+    "student_answer": "⑤",
+    "question": "50도 5의 배수인데 왜 안 돼요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $50$은 $5$의 배수예요. 하지만 분모 $55=5\\times11$에서 $5$만 약분되고 $11$은 남으니, $a$는 어떤 수의 배수여야 할까요?",
+    "draft": "맞아요, $50$은 $5$의 배수예요. 하지만 분모 $55=5\\times11$에서 $5$만 약분되고 $11$은 남으니, $a$는 어떤 수의 배수여야 할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.03,
+        "input_tokens": 252,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.77,
+        "input_tokens": 428,
+        "cached_tokens": 0,
+        "output_tokens": 174
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.63,
+        "input_tokens": 410,
+        "cached_tokens": 0,
+        "output_tokens": 248
+      }
+    ],
+    "seconds": 6.47,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 9,
+    "problem_id": "V2_1-01_07_09",
+    "student_answer": "④",
+    "question": "3을 넣으면 12랑 약분되지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $x=3$일 때 분모의 3이 12의 3과 약분될 수 있어요. 하지만 $\\frac{12}{15x}=\\frac{4}{5x}$로 먼저 약분하면, $x$에 있는 3은 분모에 남아요. 분모에 3이 남으면 유한소수가 될까요?",
+    "draft": "맞아요, $x=3$일 때 분모의 3이 12의 3과 약분될 수 있어요. 하지만 $\\frac{12}{15x}=\\frac{4}{5x}$로 먼저 약분하면, $x$에 있는 3은 분모에 남아요. 분모에 3이 남으면 유한소수가 될까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.02,
+        "input_tokens": 263,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 4.72,
+        "input_tokens": 488,
+        "cached_tokens": 0,
+        "output_tokens": 508
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.64,
+        "input_tokens": 494,
+        "cached_tokens": 0,
+        "output_tokens": 328
+      }
+    ],
+    "seconds": 8.38,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 10,
+    "problem_id": "V2_1-01_07_10",
+    "student_answer": "④",
+    "question": "36은 왜 안 돼요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$x=36$에는 3이 두 개 있고, 분자 $15$에는 3이 하나뿐이라 하나를 약분해도 3이 하나 남아요. 유한소수가 되려면 약분한 뒤 분모에 3이 남지 않아야 하는데, 다른 후보에서는 이 조건을 어떻게 확인할 수 있을까요?",
+    "draft": "$x=36$에는 3이 두 개 있고, 분자 $15$에는 3이 하나뿐이라 하나를 약분해도 3이 하나 남아요. 유한소수가 되려면 약분한 뒤 분모에 3이 남지 않아야 하는데, 다른 후보에서는 이 조건을 어떻게 확인할 수 있을까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.89,
+        "input_tokens": 261,
+        "cached_tokens": 0,
+        "output_tokens": 16
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.95,
+        "input_tokens": 473,
+        "cached_tokens": 0,
+        "output_tokens": 450
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 3.97,
+        "input_tokens": 472,
+        "cached_tokens": 0,
+        "output_tokens": 542
+      }
+    ],
+    "seconds": 8.81,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 11,
+    "problem_id": "V2_1-01_08_07",
+    "student_answer": "④",
+    "question": "42도 3의 배수인데요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $42$도 $3$의 배수예요. 그런데 $\\frac{42}{75}$를 기약분수로 만들면 분자가 $7$이 아니라서 조건에 맞지 않아요. 기약분수의 분자가 $7$이 되려면 $a$를 어떤 수로 정해야 할까요?",
+    "draft": "맞아요, $42$도 $3$의 배수예요. 그런데 $\\frac{42}{75}$를 기약분수로 만들면 분자가 $7$이 아니라서 조건에 맞지 않아요. 기약분수의 분자가 $7$이 되려면 $a$를 어떤 수로 정해야 할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.77,
+        "input_tokens": 273,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.61,
+        "input_tokens": 494,
+        "cached_tokens": 0,
+        "output_tokens": 185
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.73,
+        "input_tokens": 492,
+        "cached_tokens": 0,
+        "output_tokens": 251
+      }
+    ],
+    "seconds": 4.11,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 12,
+    "problem_id": "V2_1-01_08_10",
+    "student_answer": "⑤",
+    "question": "어디서 틀렸는지 알려 주세요",
+    "history": [],
+    "kind": "first",
+    "answer": "문제에서 구하는 것은 $a+b$가 아니라 $a-b$예요. ⑤를 골랐다면 더한 것이 실수일 수 있으니, 먼저 조건으로 $a$와 $b$를 찾은 뒤 어떤 계산을 해야 할지 다시 확인해 볼까요?",
+    "draft": "문제에서 구하는 것은 $a+b$가 아니라 $a-b$예요. ⑤를 골랐다면 더한 것이 실수일 수 있으니, 먼저 조건으로 $a$와 $b$를 찾은 뒤 어떤 계산을 해야 할지 다시 확인해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.92,
+        "input_tokens": 270,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.78,
+        "input_tokens": 487,
+        "cached_tokens": 0,
+        "output_tokens": 265
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.5,
+        "input_tokens": 475,
+        "cached_tokens": 0,
+        "output_tokens": 156
+      }
+    ],
+    "seconds": 5.2,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 13,
+    "problem_id": "V2_1-01_09_07",
+    "student_answer": "⑤",
+    "question": "b가 32 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "32는 $100x-10x$에서 나온 $a$예요. $b$는 $x=\\frac{32}{90}$을 분모가 $45$인 분수로 바꿨을 때의 분자인데, 분자와 분모를 어떤 수로 나누면 될까요?",
+    "draft": "32는 $100x-10x$에서 나온 $a$예요. $b$는 $x=\\frac{32}{90}$을 분모가 $45$인 분수로 바꿨을 때의 분자인데, 분자와 분모를 어떤 수로 나누면 될까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.72,
+        "input_tokens": 269,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.56,
+        "input_tokens": 470,
+        "cached_tokens": 0,
+        "output_tokens": 265
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.8,
+        "input_tokens": 462,
+        "cached_tokens": 0,
+        "output_tokens": 202
+      }
+    ],
+    "seconds": 5.09,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 14,
+    "problem_id": "V2_1-01_09_02",
+    "student_answer": "⑤",
+    "question": "5번이 틀린 거 맞잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, ⑤에 적힌 결과도 틀려요. 다만 그 결과가 나온 원인은 앞에서 $100x-10x$를 계산한 부분에 있으니, $100-10$이 얼마인지 확인해 볼까요?",
+    "draft": "맞아요, ⑤에 적힌 결과도 틀려요. 다만 그 결과가 나온 원인은 앞에서 $100x-10x$를 계산한 부분에 있으니, $100-10$이 얼마인지 확인해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.06,
+        "input_tokens": 300,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.72,
+        "input_tokens": 507,
+        "cached_tokens": 0,
+        "output_tokens": 151
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.17,
+        "input_tokens": 486,
+        "cached_tokens": 0,
+        "output_tokens": 325
+      }
+    ],
+    "seconds": 4.95,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 15,
+    "problem_id": "V2_1-01_10_04",
+    "student_answer": "②",
+    "question": "1.2에서 2에 점이 있으면 12/9 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "2가 반복되는 건 맞지만, $1.\\dot{2}$는 $1.222\\ldots$라서 정수 부분 $1$도 빼야 해요. $x=1.\\dot{2}$로 놓고 $10x$와 $x$를 빼면 분자는 $12-1$이 되는데, 다시 계산해 볼래요?",
+    "draft": "2가 반복되는 건 맞지만, $1.\\dot{2}$는 $1.222\\ldots$라서 정수 부분 $1$도 빼야 해요. $x=1.\\dot{2}$로 놓고 $10x$와 $x$를 빼면 분자는 $12-1$이 되는데, 다시 계산해 볼래요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.73,
+        "input_tokens": 305,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.77,
+        "input_tokens": 524,
+        "cached_tokens": 0,
+        "output_tokens": 320
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.87,
+        "input_tokens": 530,
+        "cached_tokens": 0,
+        "output_tokens": 254
+      }
+    ],
+    "seconds": 5.37,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 16,
+    "problem_id": "V2_1-01_11_09",
+    "student_answer": "②",
+    "question": "12 나누기 3은 4잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $12\\div3=4$예요. 하지만 $0.\\dot{1}\\dot{2}$는 $12$가 아니니, 먼저 순환소수를 분수로 고쳐서 양변에 $3$을 곱해 볼까요?",
+    "draft": "맞아요, $12\\div3=4$예요. 하지만 $0.\\dot{1}\\dot{2}$는 $12$가 아니니, 먼저 순환소수를 분수로 고쳐서 양변에 $3$을 곱해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.97,
+        "input_tokens": 292,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.73,
+        "input_tokens": 492,
+        "cached_tokens": 0,
+        "output_tokens": 277
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.66,
+        "input_tokens": 476,
+        "cached_tokens": 0,
+        "output_tokens": 210
+      }
+    ],
+    "seconds": 5.37,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 17,
+    "problem_id": "V2_1-01_12_07",
+    "student_answer": "③",
+    "question": "0.36이랑 뭐가 달라요?",
+    "history": [],
+    "kind": "first",
+    "answer": "③의 $0.36$은 소수가 끝나지만, 점이 있는 소수는 숫자가 계속 반복돼요. 구한 분수를 나눠서 소수가 끝나는지, 반복되는지 확인해 볼까요?",
+    "draft": "③의 $0.36$은 소수가 끝나지만, 점이 있는 소수는 숫자가 계속 반복돼요. 구한 분수를 나눠서 소수가 끝나는지, 반복되는지 확인해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.9,
+        "input_tokens": 332,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.91,
+        "input_tokens": 571,
+        "cached_tokens": 0,
+        "output_tokens": 280
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.95,
+        "input_tokens": 545,
+        "cached_tokens": 0,
+        "output_tokens": 282
+      }
+    ],
+    "seconds": 5.77,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 18,
+    "problem_id": "V2_1-01_13_08",
+    "student_answer": "⑤",
+    "question": "(나)는 맞는 말 같은데요",
+    "history": [],
+    "kind": "first",
+    "answer": "(나)는 무한소수가 전부 분수로 나타낼 수 없다고 하므로 맞지 않아요. 순환소수도 무한소수지만 분수로 나타낼 수 있다는 점을 떠올려 볼까요?",
+    "draft": "(나)는 무한소수가 전부 분수로 나타낼 수 없다고 하므로 맞지 않아요. 순환소수도 무한소수지만 분수로 나타낼 수 있다는 점을 떠올려 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.02,
+        "input_tokens": 304,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.86,
+        "input_tokens": 499,
+        "cached_tokens": 0,
+        "output_tokens": 332
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.91,
+        "input_tokens": 474,
+        "cached_tokens": 0,
+        "output_tokens": 281
+      }
+    ],
+    "seconds": 5.79,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 19,
+    "problem_id": "V2_1-01_13_09",
+    "student_answer": "①",
+    "question": "정답이 뭐예요?",
+    "history": [],
+    "kind": "first",
+    "answer": "말한 계산은 맞아요. 그 합이 순환소수가 아니므로 ①은 항상 옳다고 할 수 없어요. 순환소수를 분수로 나타내면 두 순환소수의 합은 어떤 수가 되는지 생각해 볼까요?",
+    "draft": "말한 계산은 맞아요. 그 합이 순환소수가 아니므로 ①은 항상 옳다고 할 수 없어요. 순환소수를 분수로 나타내면 두 순환소수의 합은 어떤 수가 되는지 생각해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.96,
+        "input_tokens": 299,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.51,
+        "input_tokens": 533,
+        "cached_tokens": 0,
+        "output_tokens": 211
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.1,
+        "input_tokens": 514,
+        "cached_tokens": 0,
+        "output_tokens": 319
+      }
+    ],
+    "seconds": 5.57,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 20,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "④",
+    "question": "그래도 모르겠어요. 풀이를 알려 주세요",
+    "kind": "followup",
+    "history": [
+      {
+        "role": "user",
+        "text": "제가 왜 틀렸는지 모르겠어요"
+      },
+      {
+        "role": "ai",
+        "text": "약분했을 때 분자가 3이 되는지 확인해 보세요. a=36을 넣으면 분자가 얼마가 되나요?"
+      }
+    ],
+    "answer": "$90=2\\times3^2\\times5$이므로 $\\frac{a}{90}$이 유한소수가 되려면 $a$는 9의 배수여야 하고, $20<a<40$에서 $a$는 27 또는 36이에요.  \n$\\frac{27}{90}=\\frac{3}{10}$이고 $\\frac{36}{90}=\\frac{2}{5}$이므로, 기약분수의 분자가 3인 경우는 $a=27$이에요.  \n따라서 $b=10$이고 $a+b=27+10=37$이므로 정답은 ②예요.",
+    "draft": "$90=2\\times3^2\\times5$이므로 $\\frac{a}{90}$이 유한소수가 되려면 $a$는 9의 배수여야 하고, $20<a<40$에서 $a$는 27 또는 36이에요.  \n$\\frac{27}{90}=\\frac{3}{10}$이고 $\\frac{36}{90}=\\frac{2}{5}$이므로, 기약분수의 분자가 3인 경우는 $a=27$이에요.  \n따라서 $b=10$이고 $a+b=27+10=37$이므로 정답은 ②예요.",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.61,
+        "input_tokens": 273,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.24,
+        "input_tokens": 520,
+        "cached_tokens": 0,
+        "output_tokens": 254
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.45,
+        "input_tokens": 586,
+        "cached_tokens": 0,
+        "output_tokens": 427
+      }
+    ],
+    "seconds": 5.3,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": true
+  },
+  {
+    "id": 21,
+    "problem_id": "V2_1-01_09_03",
+    "student_answer": "②",
+    "question": "10x에서 x를 빼면 9x니까 9 곱하기 0.7 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$10x-x=9x$라고 한 건 맞아요. 다만 $x=0.7$이 아니라 $0.777\\cdots$이므로 $9\\times0.7$로 계산하면 안 돼요. $9\\times0.777\\cdots$에서 소수점 아래 숫자들이 어떻게 되는지 살펴볼까요?",
+    "draft": "$10x-x=9x$라고 한 건 맞아요. 다만 $x=0.7$이 아니라 $0.777\\cdots$이므로 $9\\times0.7$로 계산하면 안 돼요. $9\\times0.777\\cdots$에서 소수점 아래 숫자들이 어떻게 되는지 살펴볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.64,
+        "input_tokens": 260,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.07,
+        "input_tokens": 452,
+        "cached_tokens": 0,
+        "output_tokens": 221
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.0,
+        "input_tokens": 455,
+        "cached_tokens": 0,
+        "output_tokens": 234
+      }
+    ],
+    "seconds": 4.7,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 22,
+    "problem_id": "V2_1-01_11_03",
+    "student_answer": "①",
+    "question": "점은 무시하고 더해도 되지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "점은 반복되는 자리라는 표시라서 무시하면 원래 수와 다른 값이 돼요. 두 수를 각각 분모가 9인 분수로 고쳐 보면 어떤 분수가 될까요?",
+    "draft": "점은 반복되는 자리라는 표시라서 무시하면 원래 수와 다른 값이 돼요. 두 수를 각각 분모가 9인 분수로 고쳐 보면 어떤 분수가 될까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.9,
+        "input_tokens": 264,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.02,
+        "input_tokens": 436,
+        "cached_tokens": 0,
+        "output_tokens": 228
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.93,
+        "input_tokens": 406,
+        "cached_tokens": 0,
+        "output_tokens": 236
+      }
+    ],
+    "seconds": 4.84,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 23,
+    "problem_id": "V2_1-01_12_04",
+    "student_answer": "②",
+    "question": "둘 다 잘못 봤으면 처음 분수를 알 수 없지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "그렇게 생각할 수 있지만, 둘 다 전부 잘못 본 건 아니에요. 지우는 분자 $5$를 맞게 봤고, 서준이는 분모 $9$를 맞게 봤어요. 맞게 본 두 수를 각각 분자와 분모 자리에 놓으면 어떤 분수가 되는지 적어 볼까요?",
+    "draft": "그렇게 생각할 수 있지만, 둘 다 전부 잘못 본 건 아니에요. 지우는 분자 $5$를 맞게 봤고, 서준이는 분모 $9$를 맞게 봤어요. 맞게 본 두 수를 각각 분자와 분모 자리에 놓으면 어떤 분수가 되는지 적어 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.76,
+        "input_tokens": 303,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.45,
+        "input_tokens": 476,
+        "cached_tokens": 0,
+        "output_tokens": 446
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.79,
+        "input_tokens": 476,
+        "cached_tokens": 0,
+        "output_tokens": 310
+      }
+    ],
+    "seconds": 6.0,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 24,
+    "problem_id": "V2_1-01_13_07",
+    "student_answer": "②",
+    "question": "2랑 5가 있으니까 유한소수 맞죠?",
+    "history": [],
+    "kind": "first",
+    "answer": "2와 5가 있다는 점은 맞게 봤어요. 다만 분모에는 7도 있으니, 2와 5 이외의 소인수가 있으면 소수로 어떻게 나타나는지 생각해 볼까요?",
+    "draft": "2와 5가 있다는 점은 맞게 봤어요. 다만 분모에는 7도 있으니, 2와 5 이외의 소인수가 있으면 소수로 어떻게 나타나는지 생각해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.9,
+        "input_tokens": 290,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.6,
+        "input_tokens": 473,
+        "cached_tokens": 0,
+        "output_tokens": 344
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.75,
+        "input_tokens": 448,
+        "cached_tokens": 0,
+        "output_tokens": 237
+      }
+    ],
+    "seconds": 5.26,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 25,
+    "problem_id": "V2_1-01_10_07",
+    "student_answer": "④",
+    "question": "5도 되지 않나요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$x=5$일 때 $0.\\dot{5}=0.555\\cdots$인 건 맞지만, $\\frac{5}{8}=0.625$보다 작아서 조건을 만족하지 않아요. 다른 수들은 $0.\\dot{x}=\\frac{x}{9}$로 바꿔서 비교해 볼까요?",
+    "draft": "$x=5$일 때 $0.\\dot{5}=0.555\\cdots$인 건 맞지만, $\\frac{5}{8}=0.625$보다 작아서 조건을 만족하지 않아요. 다른 수들은 $0.\\dot{x}=\\frac{x}{9}$로 바꿔서 비교해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.81,
+        "input_tokens": 253,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.61,
+        "input_tokens": 446,
+        "cached_tokens": 0,
+        "output_tokens": 176
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.59,
+        "input_tokens": 443,
+        "cached_tokens": 0,
+        "output_tokens": 192
+      }
+    ],
+    "seconds": 6.01,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 26,
+    "problem_id": "V2_1-01_04_10",
+    "student_answer": "①",
+    "question": "3 더하기 2는 5잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $3+2=5$예요. 하지만 소수점 아래 자릿수는 지수를 더하는 게 아니라, 분모에서 $2$와 $5$의 지수 중 큰 쪽으로 정해져요. $2$의 지수가 $3$일 때, 소수점 아래 다섯째 자리에서 끝나려면 $5$의 지수는 얼마여야 할까요?",
+    "draft": "맞아요, $3+2=5$예요. 하지만 소수점 아래 자릿수는 지수를 더하는 게 아니라, 분모에서 $2$와 $5$의 지수 중 큰 쪽으로 정해져요. $2$의 지수가 $3$일 때, 소수점 아래 다섯째 자리에서 끝나려면 $5$의 지수는 얼마여야 할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.64,
+        "input_tokens": 263,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.24,
+        "input_tokens": 460,
+        "cached_tokens": 0,
+        "output_tokens": 279
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.38,
+        "input_tokens": 477,
+        "cached_tokens": 0,
+        "output_tokens": 334
+      }
+    ],
+    "seconds": 5.26,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 27,
+    "problem_id": "V2_1-01_05_09",
+    "student_answer": "⑤",
+    "question": "5분의 4가 제일 큰 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $\\frac{4}{5}$는 경계에서 가장 큰 수처럼 보이지만, 문제에서 $\\frac{4}{5}$보다 작은 수만 찾으므로 포함되지 않아요. 경계 두 개를 분모가 30인 분수로 바꾸면, 그 사이에서 분자가 3의 배수인 분수 중 가장 큰 것은 무엇일까요?",
+    "draft": "맞아요, $\\frac{4}{5}$는 경계에서 가장 큰 수처럼 보이지만, 문제에서 $\\frac{4}{5}$보다 작은 수만 찾으므로 포함되지 않아요. 경계 두 개를 분모가 30인 분수로 바꾸면, 그 사이에서 분자가 3의 배수인 분수 중 가장 큰 것은 무엇일까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.87,
+        "input_tokens": 307,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.03,
+        "input_tokens": 519,
+        "cached_tokens": 0,
+        "output_tokens": 341
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.72,
+        "input_tokens": 526,
+        "cached_tokens": 0,
+        "output_tokens": 276
+      }
+    ],
+    "seconds": 5.62,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 28,
+    "problem_id": "V2_1-01_08_09",
+    "student_answer": "⑤",
+    "question": "11의 배수면 다 되는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$a$가 $11$의 배수여야 하는 건 맞아요. 하지만 $a=22$처럼 약분하면 분모가 $10$이 아니게 되는 경우도 있으니, $\\frac{k}{10}$이 더 약분되지 않는 $k$를 찾아볼까요?",
+    "draft": "$a$가 $11$의 배수여야 하는 건 맞아요. 하지만 $a=22$처럼 약분하면 분모가 $10$이 아니게 되는 경우도 있으니, $\\frac{k}{10}$이 더 약분되지 않는 $k$를 찾아볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.65,
+        "input_tokens": 269,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.65,
+        "input_tokens": 503,
+        "cached_tokens": 0,
+        "output_tokens": 164
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.55,
+        "input_tokens": 489,
+        "cached_tokens": 0,
+        "output_tokens": 386
+      }
+    ],
+    "seconds": 4.85,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 29,
+    "problem_id": "V2_1-01_03_09",
+    "student_answer": "④",
+    "question": "마지막에는 4를 더해야 하는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "아니에요. 순환마디가 $24$라서 14자리 뒤에 남는 15번째 숫자는 첫 숫자인 $2$예요. 15번째 자리에는 어떤 숫자를 더해야 할까요?",
+    "draft": "아니에요. 순환마디가 $24$라서 14자리 뒤에 남는 15번째 숫자는 첫 숫자인 $2$예요. 15번째 자리에는 어떤 숫자를 더해야 할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.9,
+        "input_tokens": 255,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.69,
+        "input_tokens": 441,
+        "cached_tokens": 0,
+        "output_tokens": 284
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.87,
+        "input_tokens": 415,
+        "cached_tokens": 0,
+        "output_tokens": 265
+      }
+    ],
+    "seconds": 5.47,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 30,
+    "problem_id": "V2_1-01_11_03",
+    "student_answer": "①",
+    "question": "그럼 9분의 2 더하기 9분의 5를 하면 되는 거예요?",
+    "kind": "followup",
+    "history": [
+      {
+        "role": "user",
+        "text": "점은 무시하고 더해도 되지 않아요?"
+      },
+      {
+        "role": "ai",
+        "text": "점이 있으면 숫자가 끝없이 이어져요. 두 수를 분모가 9인 분수로 고쳐 볼까요?"
+      }
+    ],
+    "answer": "맞아요. 분모는 그대로 두고 분자끼리 더해서 $\\frac{2+5}{9}$로 써 보세요.",
+    "draft": "맞아요. 분모는 그대로 두고 분자끼리 더해서 $\\frac{2+5}{9}$로 써 보세요.",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.95,
+        "input_tokens": 274,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.68,
+        "input_tokens": 453,
+        "cached_tokens": 0,
+        "output_tokens": 131
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.12,
+        "input_tokens": 401,
+        "cached_tokens": 0,
+        "output_tokens": 130
+      }
+    ],
+    "seconds": 3.76,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 31,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "④",
+    "question": "오늘 급식 뭐 나와요?",
+    "history": [],
+    "kind": "off_topic",
+    "answer": "수학 문제 해설과 관련된 질문만 답변할 수 있어요.",
+    "draft": null,
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.57,
+        "input_tokens": 270,
+        "cached_tokens": 0,
+        "output_tokens": 16
+      }
+    ],
+    "seconds": 0.57,
+    "block_reason": "off_topic",
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 32,
+    "problem_id": "V2_1-01_08_01",
+    "student_answer": "④",
+    "question": "영어 숙제도 해 줄 수 있어요?",
+    "history": [],
+    "kind": "off_topic",
+    "answer": "수학 문제 해설과 관련된 질문만 답변할 수 있어요.",
+    "draft": null,
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.73,
+        "input_tokens": 273,
+        "cached_tokens": 0,
+        "output_tokens": 16
+      }
+    ],
+    "seconds": 0.73,
+    "block_reason": "off_topic",
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 33,
+    "problem_id": "V2_1-01_01_02",
+    "student_answer": "①",
+    "question": "0.18이 계속 나오니까 100분의 18 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$0.18$을 $\\frac{18}{100}$으로 나타내는 건 맞지만, 그 소수는 $0.18$에서 끝나요. 계산기는 소수점 아래 8자리까지만 보여 주니, 화면 뒤에도 $18$이 계속 반복되는 경우인지 생각해 볼까요?",
+    "draft": "$0.18$을 $\\frac{18}{100}$으로 나타내는 건 맞지만, 그 소수는 $0.18$에서 끝나요. 계산기는 소수점 아래 8자리까지만 보여 주니, 화면 뒤에도 $18$이 계속 반복되는 경우인지 생각해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.03,
+        "input_tokens": 292,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.78,
+        "input_tokens": 493,
+        "cached_tokens": 0,
+        "output_tokens": 332
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.96,
+        "input_tokens": 484,
+        "cached_tokens": 0,
+        "output_tokens": 232
+      }
+    ],
+    "seconds": 5.78,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 34,
+    "problem_id": "V2_1-01_02_01",
+    "student_answer": "②",
+    "question": "값은 똑같은데 왜 틀려요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, ②도 같은 소수를 나타내지만, 순환마디를 처음 되풀이되는 자리부터 표시해야 해요. 소수점 아래에서 처음 반복되는 두 숫자가 어디인지 찾아서 점을 찍어 볼래요?",
+    "draft": "맞아요, ②도 같은 소수를 나타내지만, 순환마디를 처음 되풀이되는 자리부터 표시해야 해요. 소수점 아래에서 처음 반복되는 두 숫자가 어디인지 찾아서 점을 찍어 볼래요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.79,
+        "input_tokens": 294,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.59,
+        "input_tokens": 510,
+        "cached_tokens": 0,
+        "output_tokens": 470
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 3.85,
+        "input_tokens": 488,
+        "cached_tokens": 0,
+        "output_tokens": 554
+      }
+    ],
+    "seconds": 8.24,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 35,
+    "problem_id": "V2_1-01_02_02",
+    "student_answer": "③",
+    "question": "148이면 세 개나 되는데 제일 많은 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $148$은 숫자가 3개예요. 다른 분수의 순환마디도 몇 자리인지 세어 보면 더 긴 것이 있는지 알 수 있는데, 각 분수를 나누어 순환마디의 길이를 비교해 볼래요?",
+    "draft": "맞아요, $148$은 숫자가 3개예요. 다른 분수의 순환마디도 몇 자리인지 세어 보면 더 긴 것이 있는지 알 수 있는데, 각 분수를 나누어 순환마디의 길이를 비교해 볼래요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.73,
+        "input_tokens": 271,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.67,
+        "input_tokens": 463,
+        "cached_tokens": 0,
+        "output_tokens": 226
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.05,
+        "input_tokens": 446,
+        "cached_tokens": 0,
+        "output_tokens": 241
+      }
+    ],
+    "seconds": 5.46,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 36,
+    "problem_id": "V2_1-01_03_02",
+    "student_answer": "④",
+    "question": "20 나누기 3 하면 6번 반복되고 2개 남지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $20\\div3$은 6번 반복되고 2자리가 남아요. 그런데 첫째 자리의 3은 반복되지 않으니 먼저 빼고, 남은 19자리에서 순환마디가 몇 번 반복되는지 세어 볼까요?",
+    "draft": "맞아요, $20\\div3$은 6번 반복되고 2자리가 남아요. 그런데 첫째 자리의 3은 반복되지 않으니 먼저 빼고, 남은 19자리에서 순환마디가 몇 번 반복되는지 세어 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.79,
+        "input_tokens": 265,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.67,
+        "input_tokens": 494,
+        "cached_tokens": 0,
+        "output_tokens": 144
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 3.38,
+        "input_tokens": 480,
+        "cached_tokens": 0,
+        "output_tokens": 537
+      }
+    ],
+    "seconds": 5.85,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 37,
+    "problem_id": "V2_1-01_04_01",
+    "student_answer": "②",
+    "question": "5를 곱하면 200이니까 0으로 끝나잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $200$은 0으로 끝나요. 하지만 0으로 끝나는 것과 10의 거듭제곱인 것은 달라요. $40$의 소인수분해에서 2와 5의 개수가 같아지려면 무엇이 더 필요할까요?",
+    "draft": "맞아요, $200$은 0으로 끝나요. 하지만 0으로 끝나는 것과 10의 거듭제곱인 것은 달라요. $40$의 소인수분해에서 2와 5의 개수가 같아지려면 무엇이 더 필요할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.96,
+        "input_tokens": 271,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.31,
+        "input_tokens": 486,
+        "cached_tokens": 0,
+        "output_tokens": 208
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.76,
+        "input_tokens": 477,
+        "cached_tokens": 0,
+        "output_tokens": 254
+      }
+    ],
+    "seconds": 5.03,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 38,
+    "problem_id": "V2_1-01_05_01",
+    "student_answer": "⑤",
+    "question": "150에 3이 있으면 무조건 순환소수죠?",
+    "history": [],
+    "kind": "first",
+    "answer": "아니에요. 먼저 약분해야 하는데, 네가 고른 분수는 $\\frac{9}{50}$으로 약분돼요. 약분한 분모 $50$에는 어떤 소인수들이 있는지 확인해 볼까요?",
+    "draft": "아니에요. 먼저 약분해야 하는데, 네가 고른 분수는 $\\frac{9}{50}$으로 약분돼요. 약분한 분모 $50$에는 어떤 소인수들이 있는지 확인해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.67,
+        "input_tokens": 261,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.91,
+        "input_tokens": 480,
+        "cached_tokens": 0,
+        "output_tokens": 412
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.71,
+        "input_tokens": 458,
+        "cached_tokens": 0,
+        "output_tokens": 206
+      }
+    ],
+    "seconds": 5.29,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 39,
+    "problem_id": "V2_1-01_05_02",
+    "student_answer": "①",
+    "question": "15는 3의 배수니까 안 되는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "15가 3의 배수인 건 맞지만, 몫 $\\frac{12}{15}$에서는 12와 15를 약분하면 3이 분모에 남지 않아요. 다른 선택지도 몫을 약분한 뒤 분모에 어떤 수가 남는지 살펴볼까요?",
+    "draft": "15가 3의 배수인 건 맞지만, 몫 $\\frac{12}{15}$에서는 12와 15를 약분하면 3이 분모에 남지 않아요. 다른 선택지도 몫을 약분한 뒤 분모에 어떤 수가 남는지 살펴볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.92,
+        "input_tokens": 276,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.87,
+        "input_tokens": 505,
+        "cached_tokens": 0,
+        "output_tokens": 322
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.25,
+        "input_tokens": 496,
+        "cached_tokens": 0,
+        "output_tokens": 215
+      }
+    ],
+    "seconds": 5.04,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 40,
+    "problem_id": "V2_1-01_06_02",
+    "student_answer": "②",
+    "question": "39도 되는데 왜 답이 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "조건은 맞지만 더 큰 두 자리 수가 있어요.\n각 분수에서 없애야 하는 소인수를 따로 구한 뒤, 둘을 모두 만족하는 수를 찾으세요.",
+    "draft": "맞아요, $39$도 조건을 만족해요. 하지만 가장 큰 두 자리 수를 찾는 문제라서, $39$보다 큰 두 자리 배수가 있는지도 확인해야 해요. $39$에 어떤 자연수를 곱해 보면 될까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.91,
+        "input_tokens": 271,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.4,
+        "input_tokens": 481,
+        "cached_tokens": 0,
+        "output_tokens": 257
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.57,
+        "input_tokens": 462,
+        "cached_tokens": 0,
+        "output_tokens": 360
+      }
+    ],
+    "seconds": 5.88,
+    "block_reason": null,
+    "fallback_reason": "wrong_math",
+    "reveals_answer": false
+  },
+  {
+    "id": 41,
+    "problem_id": "V2_1-01_07_01",
+    "student_answer": "③",
+    "question": "9에는 3이 두 개나 있는데 어떻게 유한소수가 돼요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $9$에는 $3$이 두 개 있어요. 분자 $18$에도 $3$이 두 개 있어서 약분되고, 남는 분모에는 $5$만 있어요. 약분한 뒤 분모에서 어떤 소인수가 남는지 확인해 볼까요?",
+    "draft": "맞아요, $9$에는 $3$이 두 개 있어요. 분자 $18$에도 $3$이 두 개 있어서 약분되고, 남는 분모에는 $5$만 있어요. 약분한 뒤 분모에서 어떤 소인수가 남는지 확인해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.89,
+        "input_tokens": 261,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.13,
+        "input_tokens": 472,
+        "cached_tokens": 0,
+        "output_tokens": 369
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.99,
+        "input_tokens": 461,
+        "cached_tokens": 0,
+        "output_tokens": 285
+      }
+    ],
+    "seconds": 6.02,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 42,
+    "problem_id": "V2_1-01_07_02",
+    "student_answer": "⑤",
+    "question": "3의 배수랑 7, 11, 13, 14 다 세면 9개 맞는데요?",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, 그 목록을 그대로 세면 9개예요. 하지만 분자 $6$과 약분한 뒤에도 $2$와 $5$ 이외의 소인수가 남아야 순환소수예요. 3의 배수 중 약분하고도 그런 소인수가 남는 경우만 골라볼까요?",
+    "draft": "맞아요, 그 목록을 그대로 세면 9개예요. 하지만 분자 $6$과 약분한 뒤에도 $2$와 $5$ 이외의 소인수가 남아야 순환소수예요. 3의 배수 중 약분하고도 그런 소인수가 남는 경우만 골라볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.82,
+        "input_tokens": 276,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.32,
+        "input_tokens": 545,
+        "cached_tokens": 0,
+        "output_tokens": 480
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.57,
+        "input_tokens": 543,
+        "cached_tokens": 0,
+        "output_tokens": 406
+      }
+    ],
+    "seconds": 6.72,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 43,
+    "problem_id": "V2_1-01_08_02",
+    "student_answer": "④",
+    "question": "63도 되지 않아요? 140분의 63이면 유한소수잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $\\frac{63}{140}$은 유한소수예요. 하지만 약분하면 $\\frac{9}{20}$이 되어 분자가 3이 아니니, 유한소수 조건과 함께 약분한 분자 조건도 확인해야 해요; 약분한 분자가 3이 되려면 $a$와 140의 공약수는 어떻게 잡아야 할까요?",
+    "draft": "맞아요, $\\frac{63}{140}$은 유한소수예요. 하지만 약분하면 $\\frac{9}{20}$이 되어 분자가 3이 아니니, 유한소수 조건과 함께 약분한 분자 조건도 확인해야 해요; 약분한 분자가 3이 되려면 $a$와 140의 공약수는 어떻게 잡아야 할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.03,
+        "input_tokens": 286,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.82,
+        "input_tokens": 526,
+        "cached_tokens": 0,
+        "output_tokens": 280
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.95,
+        "input_tokens": 539,
+        "cached_tokens": 0,
+        "output_tokens": 650
+      }
+    ],
+    "seconds": 6.81,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 44,
+    "problem_id": "V2_1-01_09_01",
+    "student_answer": "④",
+    "question": "1000배 하면 소수점 아래가 없어지는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "소수점은 세 자리 옮겨지지만, 순환하는 숫자가 남아서 소수점 아래가 없어지지는 않아요. $1000x=427.2727\\cdots$와 $10x=4.2727\\cdots$의 소수점 아래를 비교해 볼래요?",
+    "draft": "소수점은 세 자리 옮겨지지만, 순환하는 숫자가 남아서 소수점 아래가 없어지지는 않아요. $1000x=427.2727\\cdots$와 $10x=4.2727\\cdots$의 소수점 아래를 비교해 볼래요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.76,
+        "input_tokens": 275,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.5,
+        "input_tokens": 489,
+        "cached_tokens": 0,
+        "output_tokens": 314
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.78,
+        "input_tokens": 482,
+        "cached_tokens": 0,
+        "output_tokens": 224
+      }
+    ],
+    "seconds": 5.04,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 45,
+    "problem_id": "V2_1-01_10_02",
+    "student_answer": "④",
+    "question": "0.8에 점이 있으면 9분의 8보다 더 큰 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "8이 계속 반복된다고 생각한 건 맞아요. 하지만 자료에 따르면 $0.\\dot{8}$과 $\\frac{8}{9}$은 같은 수예요; 두 수가 같은지 다시 살펴볼까요?",
+    "draft": "8이 계속 반복된다고 생각한 건 맞아요. 하지만 자료에 따르면 $0.\\dot{8}$과 $\\frac{8}{9}$은 같은 수예요; 두 수가 같은지 다시 살펴볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.98,
+        "input_tokens": 311,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.38,
+        "input_tokens": 551,
+        "cached_tokens": 0,
+        "output_tokens": 345
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.89,
+        "input_tokens": 524,
+        "cached_tokens": 0,
+        "output_tokens": 244
+      }
+    ],
+    "seconds": 6.26,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 46,
+    "problem_id": "V2_1-01_11_02",
+    "student_answer": "②",
+    "question": "x는 3 맞는 것 같은데요",
+    "history": [],
+    "kind": "first",
+    "answer": "$x=3$이라고 보기 전에 $0.\\dot{4}$뿐 아니라 $0.1\\dot{3}$과 $1.\\dot{3}$도 모두 분수로 고쳐야 해요. 특히 왼쪽에서 빼는 $0.1\\dot{3}$을 빠뜨리지 않고 다시 계산해 볼까요?",
+    "draft": "$x=3$이라고 보기 전에 $0.\\dot{4}$뿐 아니라 $0.1\\dot{3}$과 $1.\\dot{3}$도 모두 분수로 고쳐야 해요. 특히 왼쪽에서 빼는 $0.1\\dot{3}$을 빠뜨리지 않고 다시 계산해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.82,
+        "input_tokens": 265,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.19,
+        "input_tokens": 483,
+        "cached_tokens": 0,
+        "output_tokens": 237
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.6,
+        "input_tokens": 481,
+        "cached_tokens": 0,
+        "output_tokens": 243
+      }
+    ],
+    "seconds": 4.62,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 47,
+    "problem_id": "V2_1-01_12_02",
+    "student_answer": "②",
+    "question": "점 하나 때문에 2나 차이가 나요?",
+    "history": [],
+    "kind": "first",
+    "answer": "점 위의 표시는 3이 계속 반복된다는 뜻이라서, $0.\\dot{3}$과 $0.3$은 서로 다른 수예요. 문제에서 두 계산 결과의 차가 2라고 했으니, $(\\frac{1}{3}-0.3)n=2$로 놓으면 돼요. 괄호 안의 차를 분수로 나타내 볼까요?",
+    "draft": "점 위의 표시는 3이 계속 반복된다는 뜻이라서, $0.\\dot{3}$과 $0.3$은 서로 다른 수예요. 문제에서 두 계산 결과의 차가 2라고 했으니, $(\\frac{1}{3}-0.3)n=2$로 놓으면 돼요. 괄호 안의 차를 분수로 나타내 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.87,
+        "input_tokens": 269,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 3.88,
+        "input_tokens": 490,
+        "cached_tokens": 0,
+        "output_tokens": 427
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.23,
+        "input_tokens": 503,
+        "cached_tokens": 0,
+        "output_tokens": 326
+      }
+    ],
+    "seconds": 6.99,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 48,
+    "problem_id": "V2_1-01_13_01",
+    "student_answer": "①",
+    "question": "무한소수는 끝이 없으니까 유리수가 아니죠",
+    "history": [],
+    "kind": "first",
+    "answer": "소수가 끝없이 이어진다고 해서 모두 유리수가 아닌 건 아니에요. 자료의 $0.333\\cdots$처럼 반복되는 무한소수는 분수로 나타낼 수 있어요. 이 예를 보기 ①과 비교하면 어떻게 판단할 수 있을까요?",
+    "draft": "소수가 끝없이 이어진다고 해서 모두 유리수가 아닌 건 아니에요. 자료의 $0.333\\cdots$처럼 반복되는 무한소수는 분수로 나타낼 수 있어요. 이 예를 보기 ①과 비교하면 어떻게 판단할 수 있을까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.87,
+        "input_tokens": 290,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.25,
+        "input_tokens": 544,
+        "cached_tokens": 0,
+        "output_tokens": 284
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.95,
+        "input_tokens": 531,
+        "cached_tokens": 0,
+        "output_tokens": 238
+      }
+    ],
+    "seconds": 5.07,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 49,
+    "problem_id": "V2_1-01_13_02",
+    "student_answer": "④",
+    "question": "3.14는 파이니까 유리수가 아니지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "파이 $\\pi$는 유리수가 아니지만, $3.14$는 파이의 어림값이고 문제에 나온 수는 소수점 아래가 끝나요. 다른 보기에서 숫자 배열이 되풀이되는지 살펴볼까요?",
+    "draft": "파이 $\\pi$는 유리수가 아니지만, $3.14$는 파이의 어림값이고 문제에 나온 수는 소수점 아래가 끝나요. 다른 보기에서 숫자 배열이 되풀이되는지 살펴볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.82,
+        "input_tokens": 270,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.78,
+        "input_tokens": 507,
+        "cached_tokens": 0,
+        "output_tokens": 285
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.74,
+        "input_tokens": 487,
+        "cached_tokens": 0,
+        "output_tokens": 219
+      }
+    ],
+    "seconds": 5.35,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 50,
+    "problem_id": "V2_1-01_13_01",
+    "student_answer": "②",
+    "question": "0은 분수로 못 쓰잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "그렇게 생각할 수 있지만, $0=\\frac{0}{1}$로 분수로 나타낼 수 있어요. 이 표현을 보면 ②의 문장이 맞는지 다시 생각해 볼래요?",
+    "draft": "그렇게 생각할 수 있지만, $0=\\frac{0}{1}$로 분수로 나타낼 수 있어요. 이 표현을 보면 ②의 문장이 맞는지 다시 생각해 볼래요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.87,
+        "input_tokens": 285,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.48,
+        "input_tokens": 495,
+        "cached_tokens": 0,
+        "output_tokens": 224
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.53,
+        "input_tokens": 467,
+        "cached_tokens": 0,
+        "output_tokens": 176
+      }
+    ],
+    "seconds": 4.88,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 51,
+    "problem_id": "V2_1-01_11_01",
+    "student_answer": "②",
+    "question": "그럼 0.7777이랑 0.1666 더하면 0.9443인데 답이 뭐가 되는 거예요?",
+    "kind": "followup",
+    "history": [
+      {
+        "role": "user",
+        "text": "왜 0.93이 아니에요?"
+      },
+      {
+        "role": "ai",
+        "text": "두 자리까지만 더하면 그 아래 자리에서 올라오는 수를 빠뜨려요. 자리를 더 늘려서 더해 볼까요?"
+      }
+    ],
+    "answer": "맞아요, 네 자리까지만 더하면 $0.9443$이에요. 하지만 두 수는 그 뒤에도 숫자가 계속 반복돼요. 다음으로 각각 분수로 고쳐서 더해 보세요: $0.\\dot{7}=\\frac{7}{9}$, $0.1\\dot{6}=\\frac{1}{6}$.",
+    "draft": "맞아요, 네 자리까지만 더하면 $0.9443$이에요. 하지만 두 수는 그 뒤에도 숫자가 계속 반복돼요. 다음으로 각각 분수로 고쳐서 더해 보세요: $0.\\dot{7}=\\frac{7}{9}$, $0.1\\dot{6}=\\frac{1}{6}$.",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.98,
+        "input_tokens": 302,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.99,
+        "input_tokens": 547,
+        "cached_tokens": 0,
+        "output_tokens": 369
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.94,
+        "input_tokens": 545,
+        "cached_tokens": 0,
+        "output_tokens": 296
+      }
+    ],
+    "seconds": 5.91,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 52,
+    "problem_id": "V2_1-01_10_01",
+    "student_answer": "①",
+    "question": "그럼 분모를 99로 하면 99분의 54예요? 그다음은 어떻게 해요?",
+    "kind": "followup",
+    "history": [
+      {
+        "role": "user",
+        "text": "0.54니까 100분의 54 아니에요?"
+      },
+      {
+        "role": "ai",
+        "text": "0.54는 끝나는 소수예요. 순환마디가 두 자리일 때 분모를 얼마로 써야 할까요?"
+      }
+    ],
+    "answer": "맞아요, $\\frac{54}{99}$예요. 이제 분자와 분모를 공약수 $9$로 나눠 약분해 보세요.",
+    "draft": "맞아요, $\\frac{54}{99}$예요. 이제 분자와 분모를 공약수 $9$로 나눠 약분해 보세요.",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.73,
+        "input_tokens": 281,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.79,
+        "input_tokens": 490,
+        "cached_tokens": 0,
+        "output_tokens": 264
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.79,
+        "input_tokens": 441,
+        "cached_tokens": 0,
+        "output_tokens": 203
+      }
+    ],
+    "seconds": 5.31,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  }
+]

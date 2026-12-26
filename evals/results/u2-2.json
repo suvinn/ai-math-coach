@@ -1,0 +1,411 @@
+[
+  {
+    "id": 53,
+    "problem_id": "V2_1-02_01_02",
+    "student_answer": "①",
+    "question": "4 더하기 3은 7이잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "맞아요, $4+3=7$이에요. 그런데 $(x^4)^3$은 지수를 더하는 게 아니라 $x^4$을 3번 곱하는 식으로 풀어야 해요. 그때 같은 밑의 지수는 어떻게 계산하면 될까요?",
+    "draft": "맞아요, $4+3=7$이에요. 그런데 $(x^4)^3$은 지수를 더하는 게 아니라 $x^4$을 3번 곱하는 식으로 풀어야 해요. 그때 같은 밑의 지수는 어떻게 계산하면 될까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.64,
+        "input_tokens": 248,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.64,
+        "input_tokens": 437,
+        "cached_tokens": 0,
+        "output_tokens": 122
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.1,
+        "input_tokens": 426,
+        "cached_tokens": 0,
+        "output_tokens": 207
+      }
+    ],
+    "seconds": 6.39,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 54,
+    "problem_id": "V2_1-02_02_02",
+    "student_answer": "①",
+    "question": "10에서 4를 빼면 6이니까 x의 6제곱 맞지 않아요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$10-4=6$이라는 계산은 맞아요. 다만 큰 지수인 $x^{10}$이 분모에 있으니, 남는 $x^6$은 분자와 분모 중 어디에 써야 할까요?",
+    "draft": "$10-4=6$이라는 계산은 맞아요. 다만 큰 지수인 $x^{10}$이 분모에 있으니, 남는 $x^6$은 분자와 분모 중 어디에 써야 할까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 3.51,
+        "input_tokens": 269,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.55,
+        "input_tokens": 469,
+        "cached_tokens": 0,
+        "output_tokens": 125
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.71,
+        "input_tokens": 447,
+        "cached_tokens": 0,
+        "output_tokens": 194
+      }
+    ],
+    "seconds": 6.79,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 55,
+    "problem_id": "V2_1-02_04_05",
+    "student_answer": "⑤",
+    "question": "지수끼리 같아야 하니까 x+1이 10 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "그렇게 생각할 수 있어요. 다만 밑을 같게 만들면 $25^{x+1}=(5^2)^{x+1}$이라 왼쪽 지수는 $x+1$이 아니라 $2(x+1)$이 돼요. $2(x+1)=10$에서 먼저 $x+1$을 구해 볼까요?",
+    "draft": "그렇게 생각할 수 있어요. 다만 밑을 같게 만들면 $25^{x+1}=(5^2)^{x+1}$이라 왼쪽 지수는 $x+1$이 아니라 $2(x+1)$이 돼요. $2(x+1)=10$에서 먼저 $x+1$을 구해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.04,
+        "input_tokens": 251,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.2,
+        "input_tokens": 444,
+        "cached_tokens": 0,
+        "output_tokens": 83
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.17,
+        "input_tokens": 449,
+        "cached_tokens": 0,
+        "output_tokens": 224
+      }
+    ],
+    "seconds": 5.42,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 56,
+    "problem_id": "V2_1-02_05_01",
+    "student_answer": "①",
+    "question": "밑이 같으니까 지수 6이랑 6을 더하면 되잖아요",
+    "history": [],
+    "kind": "first",
+    "answer": "밑이 같다는 점은 맞지만, 지수를 더하는 건 곱셈일 때예요. 여기서는 같은 $2^6$이 두 개 더해진 것이니, $2^6$을 몇 배 한 것인지 생각해 볼까요?",
+    "draft": "밑이 같다는 점은 맞지만, 지수를 더하는 건 곱셈일 때예요. 여기서는 같은 $2^6$이 두 개 더해진 것이니, $2^6$을 몇 배 한 것인지 생각해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.76,
+        "input_tokens": 264,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.34,
+        "input_tokens": 446,
+        "cached_tokens": 0,
+        "output_tokens": 101
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.8,
+        "input_tokens": 429,
+        "cached_tokens": 0,
+        "output_tokens": 188
+      }
+    ],
+    "seconds": 4.91,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 57,
+    "problem_id": "V2_1-02_06_02",
+    "student_answer": "②",
+    "question": "3의 x제곱이 A니까 지수에 2를 더하면 A제곱 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "$A^2$은 $3^x$을 두 번 곱한 것이므로 $3^{2x}$에 해당해요. 지수에 2를 더한 $3^{x+2}$는 $3^x$과 어떤 수의 곱으로 나타낼 수 있을까요?",
+    "draft": "$A^2$은 $3^x$을 두 번 곱한 것이므로 $3^{2x}$에 해당해요. 지수에 2를 더한 $3^{x+2}$는 $3^x$과 어떤 수의 곱으로 나타낼 수 있을까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.66,
+        "input_tokens": 280,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.6,
+        "input_tokens": 465,
+        "cached_tokens": 0,
+        "output_tokens": 156
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.11,
+        "input_tokens": 454,
+        "cached_tokens": 0,
+        "output_tokens": 238
+      }
+    ],
+    "seconds": 5.38,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 58,
+    "problem_id": "V2_1-02_07_07",
+    "student_answer": "②",
+    "question": "0이 6개니까 앞에 하나 붙여서 7자리 맞는데요?",
+    "history": [],
+    "kind": "first",
+    "answer": "0이 6개인 건 맞지만, 앞에 붙는 수는 한 자리가 아니라 $12$처럼 두 자리예요. 앞의 수와 0의 개수를 함께 세면 몇 자리인지 다시 생각해 볼까요?",
+    "draft": "0이 6개인 건 맞지만, 앞에 붙는 수는 한 자리가 아니라 $12$처럼 두 자리예요. 앞의 수와 0의 개수를 함께 세면 몇 자리인지 다시 생각해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.54,
+        "input_tokens": 249,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.38,
+        "input_tokens": 448,
+        "cached_tokens": 0,
+        "output_tokens": 53
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.63,
+        "input_tokens": 423,
+        "cached_tokens": 0,
+        "output_tokens": 178
+      }
+    ],
+    "seconds": 4.56,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 59,
+    "problem_id": "V2_1-02_09_05",
+    "student_answer": "①",
+    "question": "마이너스 2를 세제곱하면 -6 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "세제곱은 $-2$를 세 번 곱하는 거라서 $(-2)\\times(-2)\\times(-2)$로 계산해요. 곱셈을 차례로 해 보면 부호와 값이 어떻게 되는지 확인할 수 있을까요?",
+    "draft": "세제곱은 $-2$를 세 번 곱하는 거라서 $(-2)\\times(-2)\\times(-2)$로 계산해요. 곱셈을 차례로 해 보면 부호와 값이 어떻게 되는지 확인할 수 있을까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.56,
+        "input_tokens": 289,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.12,
+        "input_tokens": 502,
+        "cached_tokens": 0,
+        "output_tokens": 62
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.79,
+        "input_tokens": 486,
+        "cached_tokens": 0,
+        "output_tokens": 206
+      }
+    ],
+    "seconds": 5.48,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 60,
+    "problem_id": "V2_1-02_10_03",
+    "student_answer": "④",
+    "question": "역수로 바꿔서 곱했는데 왜 틀려요?",
+    "history": [],
+    "kind": "first",
+    "answer": "역수로 바꿔 곱하는 방법은 맞아요. 다만 $\\frac{2}{3}ab=\\frac{2ab}{3}$ 전체의 역수는 $\\frac{3}{2ab}$라서, $ab$도 분모로 가야 해요. $\\frac{2}{3}ab$를 먼저 분수로 나타내고 역수를 다시 써 볼까요?",
+    "draft": "역수로 바꿔 곱하는 방법은 맞아요. 다만 $\\frac{2}{3}ab=\\frac{2ab}{3}$ 전체의 역수는 $\\frac{3}{2ab}$라서, $ab$도 분모로 가야 해요. $\\frac{2}{3}ab$를 먼저 분수로 나타내고 역수를 다시 써 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.61,
+        "input_tokens": 285,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 1.96,
+        "input_tokens": 507,
+        "cached_tokens": 0,
+        "output_tokens": 170
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 2.21,
+        "input_tokens": 518,
+        "cached_tokens": 0,
+        "output_tokens": 274
+      }
+    ],
+    "seconds": 5.8,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 61,
+    "problem_id": "V2_1-02_11_02",
+    "student_answer": "①",
+    "question": "곱셈을 먼저 하는 거 아니에요?",
+    "history": [],
+    "kind": "first",
+    "answer": "곱셈과 나눗셈은 같은 순서라서, 이 식은 앞에서부터 계산해요. $12x^3\\div6x$부터 해 볼까요?",
+    "draft": "곱셈과 나눗셈은 같은 순서라서, 이 식은 앞에서부터 계산해요. $12x^3\\div6x$부터 해 볼까요?",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.9,
+        "input_tokens": 253,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 0.83,
+        "input_tokens": 444,
+        "cached_tokens": 0,
+        "output_tokens": 45
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 1.54,
+        "input_tokens": 411,
+        "cached_tokens": 0,
+        "output_tokens": 193
+      }
+    ],
+    "seconds": 3.27,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  },
+  {
+    "id": 62,
+    "problem_id": "V2_1-02_13_10",
+    "student_answer": "①",
+    "question": "그럼 밑넓이가 9대 4인 거예요? 그다음은 어떻게 해요?",
+    "kind": "followup",
+    "history": [
+      {
+        "role": "user",
+        "text": "반지름이 3에서 2로 줄었으니까 높이는 2분의 3배 아니에요?"
+      },
+      {
+        "role": "ai",
+        "text": "물의 부피는 그대로예요. 두 그릇의 밑넓이를 각각 구해서 비교해 볼까요?"
+      }
+    ],
+    "answer": "맞아요, 처음 밑넓이와 새 밑넓이의 비는 $9:4$예요. 물의 부피가 같으니 높이의 비는 거꾸로라서, 새 높이와 처음 높이의 비는 $9:4$예요.",
+    "draft": "맞아요, 처음 밑넓이와 새 밑넓이의 비는 $9:4$예요. 물의 부피가 같으니 높이의 비는 거꾸로라서, 새 높이와 처음 높이의 비는 $9:4$예요.",
+    "calls": [
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 0.85,
+        "input_tokens": 341,
+        "cached_tokens": 0,
+        "output_tokens": 15
+      },
+      {
+        "role": "tutor",
+        "model": "gpt-6-luna",
+        "seconds": 2.8,
+        "input_tokens": 597,
+        "cached_tokens": 0,
+        "output_tokens": 294
+      },
+      {
+        "role": "check",
+        "model": "gpt-5.4-mini-2026-03-17",
+        "seconds": 3.57,
+        "input_tokens": 567,
+        "cached_tokens": 0,
+        "output_tokens": 516
+      }
+    ],
+    "seconds": 7.22,
+    "block_reason": null,
+    "fallback_reason": null,
+    "reveals_answer": false
+  }
+]

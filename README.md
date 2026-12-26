@@ -67,7 +67,7 @@ flowchart LR
 | 분야 | 기술 |
 |---|---|
 | Backend | Python · Django 4.2 · Django REST Framework · SQLite |
-| AI | LangGraph · OpenAI API (`gpt-4o-mini`, `text-embedding-3-small`) · ChromaDB |
+| AI | LangGraph · OpenAI API (답변·코칭 `gpt-6-luna`, 질문 필터·답변 검사 `gpt-5.4-mini`, `text-embedding-3-small`) · ChromaDB |
 | Frontend | Vue 3 · Pinia · Vue Router · Vite · KaTeX |
 
 <br>
@@ -86,12 +86,15 @@ flowchart LR
 ```bash
 # 1. 백엔드
 pip install -r requirements.txt
-# 프로젝트 루트에 .env 작성: SECRET_KEY, GMS_KEY
+# 프로젝트 루트에 .env 작성: SECRET_KEY, OPENAI_KEY
 cd app
 python manage.py migrate
-python manage.py import_problems ../data/merged_problems_fixed.csv
+python manage.py import_new_problems <문제 폴더>/1-01/problems.json <문제 폴더>/1-02/problems.json
 python manage.py build_vector_db      # 문제 임베딩 → ChromaDB
 python manage.py runserver            # http://localhost:8000
+
+# 챗봇을 바꾼 뒤 같은 질문으로 비교 (실제 OpenAI 호출, 결과는 evals/results/)
+python manage.py eval_chat <이름>               # 한 단원만: --unit 1-02
 
 # 2. 프론트엔드
 cd front
@@ -99,5 +102,6 @@ npm install
 npm run dev
 ```
 
-- `GMS_KEY`는 SSAFY GMS(OpenAI 프록시) 키입니다. 다른 환경에서는 `app/config/settings.py`의 `GMS_URL`을 OpenAI 엔드포인트로 바꿔 사용하세요.
+- `.env`의 `OPENAI_KEY`에는 OpenAI 공식 API 키를 넣습니다. `app/.env`가 있으면 그 파일을 먼저 읽습니다.
+- 프론트엔드는 기본으로 Vite 프록시(`/api` → `localhost:8000`)를 씁니다. API 주소를 바꾸려면 `front/.env.local`에 `VITE_API_BASE_URL`을 적습니다.
 - 문제 이미지(`media/`)는 레포에 포함되어 있지 않습니다.
