@@ -16,7 +16,7 @@ const router = useRouter()
 const quiz   = useQuizStore()
 const { toast, showToast } = useToast()
 
-const ctx = quiz.chatContext  // { sessionId, problem }
+const ctx = quiz.chatContext  // { sessionId, problem, studentAnswer }
 if (!ctx) router.replace('/review/play')
 
 const messages      = ref([])    // [{ who: 'ai'|'user', text: string }]
@@ -29,7 +29,7 @@ const inputBlocked  = ref(false) // 토큰 초과 시 입력창 비활성화
 onMounted(() => {
   messages.value.push({
     who: 'ai',
-    text: `"${ctx.problem.question_text?.slice(0, 30)}…" 해설 중 어디가 막혔는지 편하게 물어보세요.`,
+    text: `"${ctx.problem.problem_subtype}" 문제에서 어디가 막혔는지 편하게 물어보세요.`,
   })
 })
 
@@ -53,6 +53,7 @@ async function send() {
       {
         problem_id: ctx.problem.problem_id,
         question:   q,
+        student_answer: ctx.studentAnswer,
         history,               // 누적 대화 이력 전달
       }
     ))
@@ -130,6 +131,7 @@ async function scrollBottom() {
         />
         <button
           class="send-btn"
+          aria-label="보내기"
           :disabled="!inputText.trim() || sending || inputBlocked"
           @click="send"
         >
@@ -195,4 +197,10 @@ async function scrollBottom() {
   transition: opacity 0.15s;
 }
 .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  .chat-bubble { max-width: 90%; }
+  /* 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+  .chat-input { min-width: 0; font-size: 16px; }
+}
 </style>

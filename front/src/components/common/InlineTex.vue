@@ -2,6 +2,7 @@
 <script setup>
 import { computed } from 'vue'
 import KatexRenderer from './KatexRenderer.vue'
+import { tableToText } from '@/utils/tableText'
 
 // 평문에 섞인 수식을 분리해서 렌더링.
 // 지원 포맷:
@@ -14,7 +15,7 @@ const props = defineProps({
 })
 
 const parts = computed(() => {
-  const text = props.text
+  const text = tableToText(props.text)
   if (!text) return []
   const result = []
   // 순서 중요: $$ 를 $ 보다 먼저, \[...\] / \(...\) 도 함께 매칭

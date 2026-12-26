@@ -1,6 +1,6 @@
 <!-- 📄 src/components/common/FocusShell.vue -->
 <script setup>
-import { computed, getCurrentInstance } from 'vue'
+import { computed, getCurrentInstance, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Toast from './Toast.vue'
 
@@ -10,9 +10,14 @@ const props = defineProps({
   title: { type: String, default: '' },
   back: { type: Boolean, default: true },
   toast: { type: Object, default: null },
+  // 값이 바뀌면 본문을 맨 위로 올린다 (다음 문제로 넘어갈 때 등)
+  scrollKey: { type: [String, Number], default: '' },
 })
 const emit = defineEmits(['back'])
 const router = useRouter()
+
+const body = ref(null)
+watch(() => props.scrollKey, () => { if (body.value) body.value.scrollTop = 0 }, { flush: 'post' })
 
 const instance = getCurrentInstance()
 const hasBackListener = computed(() => !!instance?.vnode?.props?.onBack)
@@ -35,7 +40,7 @@ function handleBack() {
       <slot name="topbar" />
     </header>
 
-    <main class="focus-body">
+    <main ref="body" class="focus-body">
       <div class="page page--narrow">
         <slot />
       </div>
