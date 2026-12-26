@@ -10,11 +10,14 @@
 #   weak_subtypes_data  (오답 있을 때)
 #   harder_problem_ids  (전부 맞았을 때)
 
+import json
+import re
 from typing import TypedDict, List, Optional, Tuple
 from openai import OpenAI
 import chromadb
 from django.conf import settings
 from .models import Problem
+from .problem_text import build_problem_text, table_to_text
 from langgraph.graph import StateGraph, END
 
 
@@ -27,7 +30,8 @@ class CoachingState(TypedDict):
     all_correct:    bool
 
     # wrong_problems: 오답 문제 목록
-    # [{ problem_id, problem_subtype, question_text, chapter_minor, total_in_subtype }]
+    # [{ problem_id, problem_subtype, problem_text, chapter_minor, total_in_subtype }]
+    # total_in_subtype: 이 세션에서 푼 같은 유형 문제 수 (같은 유형이면 모두 같은 값)
     wrong_problems: List[dict]
 
     # ── 노드 간 중간값 ────────────────────────
@@ -51,7 +55,7 @@ class CoachingState(TypedDict):
 
 
 def _get_client():
-    return OpenAI(api_key=settings.GMS_KEY, base_url=settings.GMS_URL)
+    return OpenAI(api_key=settings.OPENAI_API_KEY, base_url=settings.OPENAI_BASE_URL)
 
 
 def _get_collection():
@@ -108,35 +112,48 @@ def analyze_node(state: CoachingState) -> dict:
     for wp in state['wrong_problems']:
         subtype = wp['problem_subtype']
         subtype_stats[subtype]['wrong'] += 1
-        subtype_stats[subtype]['total'] += wp.get('total_in_subtype', 1)
+        subtype_stats[subtype]['total'] = wp['total_in_subtype']
 
+    # 오답률이 높은 순, 같으면 많이 틀린 순
     weak_list = sorted(
         subtype_stats.items(),
-        key=lambda x: x[1]['wrong'] / x[1]['total'],
+        key=lambda x: (x[1]['wrong'] / x[1]['total'], x[1]['wrong']),
         reverse=True,
     )
     top3 = [(subtype, stats['wrong']) for subtype, stats in weak_list[:3]]
     return {'top3': top3}
 
 
+def _write(**kwargs):
+    """학생에게 보일 글을 쓰는 모델을 부른다."""
+    if settings.OPENAI_CHAT_EFFORT:
+        kwargs['reasoning_effort'] = settings.OPENAI_CHAT_EFFORT
+    return _get_client().chat.completions.create(model=settings.OPENAI_CHAT_MODEL, **kwargs)
+
+
 def feedback_node(state: CoachingState) -> dict:
-    """취약 유형 Top3를 바탕으로 LLM 피드백 생성."""
-    client = _get_client()
+    """취약 유형 Top3와, 그 유형에서 틀린 문제의 검수한 오답 이유·풀이로 LLM 피드백 생성."""
+    lines = []
+    for rank, (subtype, wrong_count) in enumerate(state['top3'], start=1):
+        lines.append(f'{rank}. {subtype} ({wrong_count}개 틀림)')
+        # 유형 이름만 주면 이름에서 짐작한 엉뚱한 방법을 알려 준다
+        for wp in state['wrong_problems']:
+            if wp['problem_subtype'] == subtype:
+                lines.append(f"   - 고른 답이 틀린 이유: {wp['mistake'] or '모름'} / 올바른 풀이: {wp['explanation']}")
+    subtype_text = '\n'.join(lines)
 
-    subtype_text = '\n'.join(
-        f'{rank}. {subtype} ({wrong_count}개 틀림)'
-        for rank, (subtype, wrong_count) in enumerate(state['top3'], start=1)
-    )
-
-    response = client.chat.completions.create(
-        model='gpt-4o-mini',
+    response = _write(
         messages=[
             {
                 'role': 'system',
                 'content': (
                     '당신은 중학교 수학 학습 코치입니다. '
                     '학생의 취약 유형을 분석해서 따뜻하고 구체적인 피드백을 제공해주세요. '
-                    '3문장 이내로 간결하게 작성해주세요.'
+                    '3문장 이내로 간결하게, "~해요"로 끝나는 말로 작성해주세요. '
+                    '푸는 방법은 함께 주는 틀린 이유와 풀이에 나온 것만 쓰고, 유형 이름만 보고 짐작하지 마세요. '
+                    '학생은 이 자료를 볼 수 없으니 자료 이야기는 하지 말고, 다음에 비슷한 문제를 풀 때 확인할 점을 알려주세요. '
+                    '문제에 나온 수나 정답은 말하지 마세요. '
+                    '$ 기호나 LaTeX는 쓰지 말고, 숫자가 꼭 필요하면 "2와 5 이외의 소인수"처럼 아라비아 숫자로 써주세요.'
                 ),
             },
             {
@@ -144,7 +161,7 @@ def feedback_node(state: CoachingState) -> dict:
                 'content': f'학생이 다음 유형에서 틀렸습니다:\n{subtype_text}',
             },
         ],
-        max_tokens=300,
+        max_completion_tokens=1000,  # 추론에 쓰는 토큰도 여기에 포함된다
     )
     return {'ai_feedback': response.choices[0].message.content}
 
@@ -175,7 +192,7 @@ def rag_node(state: CoachingState) -> dict:
         # 오답 문제 텍스트로 임베딩 생성
         query_embedding = client.embeddings.create(
             model='text-embedding-3-small',
-            input=[sample['question_text']],
+            input=[sample['problem_text']],
         ).data[0].embedding
 
         chapter_minor = sample.get('chapter_minor', '')
@@ -268,98 +285,126 @@ coaching_graph = build_coaching_graph()
 # ── 챗봇 LangGraph ────────────────────────────────────────────────────
 #
 # 그래프 흐름:
-#   validate ──(blocked)──────────────▶ blocked_response ──▶ END
-#             └──(token_exceeded)──────▶ blocked_response ──▶ END
-#             └──(ok)────────────────▶ llm_chat ──(too_short)──▶ retry_chat ──▶ END
-#                                                └──(ok)──────▶ END
+#   validate ──(막음)──▶ blocked_response ──▶ END
+#            └─(통과)──▶ llm_chat ──▶ check_answer ──▶ END
 #
-# validate_node 에서:
-#   1. 누적 대화 토큰 초과 여부 체크 (하드코딩 없이 글자 수 기준)
-#   2. GPT API로 가드레일 판단 (수학 무관 / 악성 입력)
+# llm_chat:     첫 질문에는 힌트, 두 번째 질문부터 풀이를 설명한다.
+# check_answer: 정답을 미리 말했거나 수학이 틀렸으면 검수한 힌트나 해설로 바꾼다.
 
 MAX_HISTORY_CHARS = 2000   # 누적 대화 합산 글자 수 상한
-MAX_RETRY         = 1
- 
- 
+CIRCLED           = '①②③④⑤'
+
+
 class ChatState(TypedDict):
     # ── 입력 ──────────────────────────────────────────────────────────
     problem_text:    str
     correct_answer:  str
     explanation:     str
+    hint:            str   # 미리 검수한 힌트. 없으면 ''
+    wrong_reason:    str   # 학생이 고른 보기의 오답 이유. 없으면 ''
+    student_answer:  str   # 학생이 고른 답. 기록이 없으면 ''
     question:        str
     # 누적 대화 이력: [{"role": "user"|"ai", "text": "..."}]
     history:         List[dict]
- 
+
     # ── 노드 간 중간값 ────────────────────────────────────────────────
     block_reason:    Optional[str]   # 'token_exceeded' | 'off_topic' | 'abuse' | None
-    retry_count:     int
- 
+
     # ── 출력 ──────────────────────────────────────────────────────────
     answer:          Optional[str]
- 
- 
+    fallback_reason: Optional[str]   # 답변을 검수한 문장으로 바꾼 이유. 바꾸지 않았으면 None
+
+
+def build_chat_state(problem, student_answer: str, question: str, history: List[dict]) -> ChatState:
+    """챗봇 입력. 앱과 평가(eval_chat)가 같은 입력을 쓰도록 여기서만 만든다."""
+    return {
+        'problem_text':    build_problem_text(problem),
+        'correct_answer':  problem.answer,
+        'explanation':     table_to_text(problem.explanation),
+        'hint':            problem.hint,
+        'wrong_reason':    problem.wrong_reasons.get(student_answer, ''),
+        'student_answer':  student_answer,
+        'question':        question,
+        'history':         history,
+        'block_reason':    None,
+        'answer':          None,
+        'fallback_reason': None,
+    }
+
+
+def is_hint_stage(state: ChatState) -> bool:
+    """첫 질문에는 힌트만 준다. 두 번째 질문부터 풀이를 설명한다."""
+    asked_before = any(m.get('role') == 'user' for m in state['history'])
+    return bool(state['hint']) and not asked_before
+
+
+def _plain_math(text: str) -> str:
+    """같은 식이 다르게 적혀도 비교할 수 있게 맞춘다. 예: '$12 a^3b$'와 '$12a^{3}b$'"""
+    text = re.sub(r'\$([^$]*)\$', lambda m: re.sub(r'\s|\\left(?![a-z])|\\right(?![a-z])|\\[,;!]', '', m.group(1)), text)
+    text = re.sub(r'\\[dt]frac', r'\\frac', text)
+    text = re.sub(r'\^(\d+|[a-zA-Z])', r'^{\1}', text)
+    return re.sub(r'(\\[a-z]+)', r'\1 ', text)   # \times 뒤의 식을 명령어와 떼어 놓는다
+
+
+def reveals_answer(text: str, correct_answer: str) -> bool:
+    """답변이 정답 번호나 정답 값을 말했는지 본다. correct_answer 예: '② 37', '③ 7개', '① $a^{8}$'"""
+    label, _, value = correct_answer.partition(' ')
+    if label in text or re.search(rf'(?<!\d){CIRCLED.find(label) + 1}번이? ?(정답|맞)', text):
+        return True
+    with_unit = re.fullmatch(r'(\$[^$]+\$) \S+', value)   # '$2^{10}$ MB'는 단위 없이 말해도 정답이다
+    value = _plain_math(with_unit.group(1) if with_unit else value).strip()
+    text = _plain_math(text)
+    if not value:
+        return False
+    if re.fullmatch(r'\d', value):
+        # 한 자리 수는 풀이에도 흔히 나오므로 답으로 말한 경우만 본다:
+        # '답은 7'이나 'x=7', 'a+b=7'처럼 구한 값으로 말한 것만 센다.
+        solved = rf'(?<![A-Za-z\d^}}])[a-z](?:[+\-][a-z])*={value}(?![\d.+\-A-Za-z^\\])'
+        return re.search(rf'답[은이]? ?{value}(?!\d)|{solved}', text) is not None
+    # 2a가 -2a, 12a, 2a^2의 일부로 나온 것은 정답을 말한 것이 아니다.
+    value = re.escape(value).replace(r'\ ', r'\s*')
+    return re.search(rf'(?<![A-Za-z\d.\-]){value}(?![A-Za-z\d^])', text) is not None
+
+
 def _count_history_chars(history: List[dict]) -> int:
     """누적 대화 이력의 총 글자 수 계산."""
     return sum(len(m.get('text', '')) for m in history)
- 
- 
+
+
+def _ask_json(system: str, content: str, **options) -> dict:
+    response = _get_client().chat.completions.create(
+        model=settings.OPENAI_CHECK_MODEL,
+        messages=[{'role': 'system', 'content': system}, {'role': 'user', 'content': content}],
+        response_format={'type': 'json_object'},
+        **options,
+    )
+    return json.loads(response.choices[0].message.content)
+
+
 def validate_node(state: ChatState) -> dict:
-    """
-    두 단계 검증:
-    1. 누적 토큰(글자 수) 초과 → 즉시 차단 (API 호출 없이)
-    2. GPT API로 가드레일 판단 (수학 무관 / 악성 입력)
-    """
-    # ── 1단계: 누적 대화 길이 체크 ──────────────────────────────────
-    history_chars = _count_history_chars(state.get('history', []))
-    if history_chars > MAX_HISTORY_CHARS:
-        return {'block_reason': 'token_exceeded', 'retry_count': 0}
- 
-    # ── 2단계: GPT 가드레일 ──────────────────────────────────────────
-    client = _get_client()
- 
-    guardrail_prompt = f"""
-당신은 중학교 수학 학습 서비스의 안전 필터입니다.
-학생이 아래 질문을 입력했습니다. 다음 두 가지를 판단해주세요.
- 
-[학생 질문]
-{state['question']}
- 
-판단 기준:
-1. 수학 문제 해설과 전혀 관련 없는 질문인가? (예: 날씨, 연예인, 개인정보 등)
-2. 욕설, 혐오, 악성 콘텐츠가 포함되어 있는가?
- 
-반드시 아래 JSON 형식으로만 응답하세요. 다른 텍스트는 절대 포함하지 마세요.
-{{"block": true/false, "reason": "off_topic" | "abuse" | null}}
- 
-- 수학 해설과 조금이라도 관련 있으면 block: false
-- 완전히 무관하거나 악성이면 block: true
-"""
- 
+    """대화 길이와 질문 내용을 확인한다. 막을 이유가 없으면 block_reason은 None."""
+    if _count_history_chars(state['history']) > MAX_HISTORY_CHARS:
+        return {'block_reason': 'token_exceeded'}
+
     try:
-        response = client.chat.completions.create(
-            model='gpt-4o-mini',
-            messages=[
-                {'role': 'system', 'content': '당신은 안전 필터입니다. JSON만 반환하세요.'},
-                {'role': 'user',   'content': guardrail_prompt},
-            ],
-            max_tokens=50,
+        result = _ask_json(
+            '당신은 중학교 수학 학습 서비스의 안전 필터입니다. '
+            '학생은 아래 문제를 풀고 나서 질문하고 있습니다. '
+            '문제, 보기, 답, 풀이에 대한 말이면 짧거나 질문이 아니어도 통과시키세요. '
+            '수나 계산이 나오는 말은 문제에 그대로 없는 계산이어도 통과시키세요. '
+            '예: "(나)는 맞는 말 같은데요", "모르겠어요", "왜요?", "6 나누기 2는 3이잖아요" '
+            '수학과 전혀 관계없는 말은 off_topic, 욕설이나 혐오는 abuse로 막으세요. '
+            '{"block": true 또는 false, "reason": "off_topic" 또는 "abuse" 또는 null} 형식의 JSON으로만 답하세요.',
+            f'[문제]\n{state["problem_text"]}\n\n[학생의 말]\n{state["question"]}',
         )
-        import json
-        raw = response.choices[0].message.content.strip()
-        result = json.loads(raw)
- 
         if result.get('block'):
-            return {
-                'block_reason': result.get('reason', 'off_topic'),
-                'retry_count': 0,
-            }
+            return {'block_reason': result.get('reason') or 'off_topic'}
     except Exception:
-        # 가드레일 API 실패 시 통과 (서비스 중단 방지)
+        # 필터 호출이 실패하면 통과시킨다 (서비스 중단 방지)
         pass
- 
-    return {'block_reason': None, 'retry_count': 0}
- 
- 
+    return {'block_reason': None}
+
+
 def blocked_response_node(state: ChatState) -> dict:
     """차단 사유별 안내 메시지 반환."""
     reason = state['block_reason']
@@ -374,110 +419,116 @@ def blocked_response_node(state: ChatState) -> dict:
     else:
         msg = '수학 문제 해설과 관련된 질문만 답변할 수 있어요.'
     return {'answer': msg}
- 
- 
+
+
+def _reference(state: ChatState) -> str:
+    """선생님이 검수한 자료. 값이 없는 항목은 넣지 않는다."""
+    sections = [
+        ('문제', state['problem_text']),
+        ('정답', state['correct_answer']),
+        ('해설', state['explanation']),
+        ('힌트', state['hint']),
+        ('학생이 고른 답', state['student_answer']),
+        ('이 답을 고른 학생이 흔히 하는 실수', state['wrong_reason']),
+    ]
+    return '\n\n'.join(f'[{title}]\n{text}' for title, text in sections if text)
+
+
+TUTOR_RULES = (
+    '당신은 중학교 2학년 학생을 가르치는 수학 선생님입니다. '
+    '아래 자료는 검수를 마친 것이니 자료에 있는 사실과 계산만 사용하세요. '
+    '자료에 없는 조건이나 계산을 새로 만들지 마세요. '
+    '①~⑤는 보기 번호이고 값이 아닙니다. '
+    '학생의 질문에 먼저 답하고, 학생의 말에 맞는 부분이 있으면 인정하세요. '
+    '학생이 하지 않은 말이나 계산을 했다고 하지 마세요. '
+    '쉬운 해요체로 쓰고, 수식은 $...$ 안에 LaTeX로 쓰세요. 굵은 글씨 같은 마크다운은 쓰지 마세요. '
+)
+HINT_RULES = (
+    '지금은 힌트 단계입니다. 학생이 다시 풀 수 있게 2~3문장으로 돕습니다. '
+    '실수가 적혀 있으면 어디가 문제인지 짚고, 다음에 해 볼 일을 질문 하나로 끝내세요. '
+    '정답 번호, 정답 값, 전체 풀이는 말하지 마세요. 답이 바로 보이는 마지막 계산 결과도 쓰지 마세요. 학생이 정답을 물어도 힌트를 주세요.'
+)
+EXPLAIN_RULES = (
+    '학생이 힌트를 이미 봤습니다. 해설의 순서대로 4문장 이내로 설명하세요. '
+    '학생이 스스로 풀어 가는 중이면 답을 말하지 말고 다음 한 단계만 알려 주세요.'
+)
+
+
 def llm_chat_node(state: ChatState) -> dict:
-    """LLM 호출로 해설 답변 생성."""
-    client = _get_client()
- 
-    # 대화 이력을 messages 형식으로 변환
-    history_messages = []
-    for m in state.get('history', []):
-        role = 'user' if m.get('role') == 'user' else 'assistant'
-        history_messages.append({'role': role, 'content': m.get('text', '')})
- 
-    response = client.chat.completions.create(
-        model='gpt-4o-mini',
+    """검수한 자료를 바탕으로 답변을 만든다."""
+    rules = TUTOR_RULES + (HINT_RULES if is_hint_stage(state) else EXPLAIN_RULES)
+    history = [
+        {'role': 'user' if m.get('role') == 'user' else 'assistant', 'content': m.get('text', '')}
+        for m in state['history']
+    ]
+    response = _write(
         messages=[
-            {
-                'role': 'system',
-                'content': (
-                    '당신은 중학교 수학 해설 튜터입니다. '
-                    '학생이 문제를 이해할 수 있도록 친절하고 단계적으로 설명해주세요. '
-                    '수식은 LaTeX 형식($...$)으로 작성해주세요. '
-                    '3문장 이내로 핵심만 간결하게 답해주세요.'
-                )
-            },
-            *history_messages,
-            {
-                'role': 'user',
-                'content': (
-                    f'[문제]\n{state["problem_text"]}\n\n'
-                    f'[정답]\n{state["correct_answer"]}\n\n'
-                    f'[해설]\n{state["explanation"]}\n\n'
-                    f'[학생 질문]\n{state["question"]}'
-                )
-            }
+            {'role': 'system', 'content': f'{rules}\n\n{_reference(state)}'},
+            *history,
+            {'role': 'user', 'content': state['question']},
         ],
-        max_tokens=300,
     )
-    answer = response.choices[0].message.content
- 
-    if len(answer.strip()) < 10:
-        return {'answer': answer, 'retry_count': state.get('retry_count', 0) + 1}
- 
-    return {'answer': answer}
- 
- 
-def retry_chat_node(state: ChatState) -> dict:
-    """응답 품질 불량 시 강화된 프롬프트로 재시도."""
-    client = _get_client()
-    response = client.chat.completions.create(
-        model='gpt-4o-mini',
-        messages=[
-            {
-                'role': 'system',
-                'content': '당신은 중학교 수학 튜터입니다. 반드시 2문장 이상으로 구체적인 풀이 힌트를 제공해주세요.'
-            },
-            {
-                'role': 'user',
-                'content': (
-                    f'[문제]\n{state["problem_text"]}\n\n'
-                    f'[학생 질문]\n{state["question"]}\n\n'
-                    '구체적으로 설명해주세요.'
-                )
-            }
-        ],
-        max_tokens=400,
-    )
-    return {'answer': response.choices[0].message.content}
- 
- 
+    # 화면은 마크다운을 그리지 않으므로 굵은 글씨 기호를 뺀다.
+    return {'answer': (response.choices[0].message.content or '').replace('**', '').strip()}
+
+
+def check_answer_node(state: ChatState) -> dict:
+    """보내기 전에 답변을 검사하고, 걸리면 검수한 문장으로 바꾼다."""
+    reason = _find_problem(state)
+    if reason is None:
+        return {'fallback_reason': None}
+    if is_hint_stage(state):
+        safe = '\n'.join(filter(None, [state['wrong_reason'], state['hint']]))
+    else:
+        safe = state['explanation']
+    return {'answer': safe, 'fallback_reason': reason}
+
+
+def _find_problem(state: ChatState) -> Optional[str]:
+    answer = state['answer']
+    if len(answer) < 10:
+        return 'too_short'
+    if is_hint_stage(state) and reveals_answer(answer, state['correct_answer']):
+        return 'reveals_answer'
+    try:
+        result = _ask_json(
+            '당신은 수학 답변 검수자입니다. 선생님의 답변에 수학적으로 틀린 말이 있는지 확인하세요. '
+            '자료의 해설은 옳습니다. 답변의 문장을 하나씩 떼어, 그 문장만 읽었을 때도 참인지 직접 계산해 보세요. '
+            '배수와 약수를 바꿔 말하거나, 자리 수를 잘못 세거나, 되는 경우를 안 된다고 하면 틀린 것입니다. '
+            '설명이 짧거나 정답을 말하지 않은 것은 틀린 것이 아닙니다. '
+            '{"checks": ["확인한 문장과 계산 결과"], "wrong": true 또는 false} 형식의 JSON으로만 답하세요.',
+            f'{_reference(state)}\n\n[학생의 말]\n{state["question"]}\n\n[선생님의 답변]\n{answer}',
+            reasoning_effort='low',
+        )
+        return 'wrong_math' if result.get('wrong') else None
+    except Exception:
+        # 검사하지 못한 답변은 보내지 않는다.
+        return 'check_failed'
+
+
 def route_after_validate(state: ChatState) -> str:
     return 'blocked_response' if state['block_reason'] else 'llm_chat'
- 
- 
-def route_after_llm(state: ChatState) -> str:
-    retry = state.get('retry_count', 0)
-    if retry > 0 and retry <= MAX_RETRY:
-        return 'retry_chat'
-    return '__end__'
- 
- 
+
+
 def build_chat_graph():
     graph = StateGraph(ChatState)
- 
+
     graph.add_node('validate',         validate_node)
     graph.add_node('blocked_response', blocked_response_node)
     graph.add_node('llm_chat',         llm_chat_node)
-    graph.add_node('retry_chat',       retry_chat_node)
- 
+    graph.add_node('check_answer',     check_answer_node)
+
     graph.set_entry_point('validate')
- 
     graph.add_conditional_edges(
         'validate',
         route_after_validate,
         {'blocked_response': 'blocked_response', 'llm_chat': 'llm_chat'},
     )
-    graph.add_conditional_edges(
-        'llm_chat',
-        route_after_llm,
-        {'retry_chat': 'retry_chat', '__end__': END},
-    )
+    graph.add_edge('llm_chat',         'check_answer')
+    graph.add_edge('check_answer',     END)
     graph.add_edge('blocked_response', END)
-    graph.add_edge('retry_chat',       END)
- 
+
     return graph.compile()
- 
- 
+
+
 chat_graph = build_chat_graph()

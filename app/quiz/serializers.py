@@ -107,7 +107,7 @@ class ProblemWithAnswerSerializer(ProblemPublicSerializer):
     """채점/오답 조회용 — answer, explanation, grading_answer 포함"""
     class Meta(ProblemPublicSerializer.Meta):
         fields = ProblemPublicSerializer.Meta.fields + [
-            "answer", "grading_answer", "explanation",
+            "answer", "grading_answer", "explanation", "hint", "wrong_reasons",
         ]
 
 

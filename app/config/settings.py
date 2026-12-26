@@ -15,8 +15,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GMS_KEY = os.environ.get('GMS_KEY', '')
-GMS_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
+OPENAI_API_KEY = os.environ.get('OPENAI_KEY', '')
+OPENAI_BASE_URL = 'https://api.openai.com/v1'
+# 학생에게 보일 글(챗봇 답변, AI 코칭)을 쓰는 모델과, 챗봇 질문을 거르고 답변을 검사하는 모델
+OPENAI_CHAT_MODEL = os.environ.get('OPENAI_CHAT_MODEL', 'gpt-6-luna')
+OPENAI_CHAT_EFFORT = os.environ.get('OPENAI_CHAT_EFFORT', 'low')  # 추론을 지원하지 않는 모델이면 빈 값
+OPENAI_CHECK_MODEL = os.environ.get('OPENAI_CHECK_MODEL', 'gpt-5.4-mini')
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent

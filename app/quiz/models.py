@@ -29,6 +29,9 @@ class Problem(models.Model):
     question_image_bbox = models.JSONField(default=list)
     answer = models.CharField(max_length=200)
     explanation = models.TextField()
+    hint = models.TextField(blank=True, default='')
+    # 보기별 오답 이유: {"④": "..."}. 이유를 적어 둔 보기만 들어 있다.
+    wrong_reasons = models.JSONField(blank=True, default=dict)
     is_quizable = models.BooleanField(default=False)
     grading_answer = models.CharField(max_length=10, null=True, blank=True)
     is_multi_answer = models.BooleanField(default=False)
@@ -217,4 +220,23 @@ class Comment(models.Model):
 
     class Meta:
         db_table = 'comment'
+        ordering = ['created_at']
+
+
+class ChatLog(models.Model):
+    """해설 챗봇 대화 — 질문과 답변 한 쌍이 한 행"""
+    user           = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='chat_logs')
+    session        = models.ForeignKey(QuizSession, on_delete=models.CASCADE, related_name='chat_logs')
+    problem        = models.ForeignKey(Problem, on_delete=models.PROTECT)
+    student_answer = models.CharField(max_length=200, blank=True)
+    question       = models.TextField()
+    answer         = models.TextField()
+    is_blocked     = models.BooleanField(default=False)
+    block_reason   = models.CharField(max_length=30, blank=True)
+    # AI 답변이 검사에 걸려 검수한 문장으로 바꾼 이유
+    fallback_reason = models.CharField(max_length=30, blank=True)
+    created_at     = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'chat_log'
         ordering = ['created_at']

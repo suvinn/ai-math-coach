@@ -6,11 +6,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
 from django.utils.decorators import method_decorator
 from .serializers import RegisterSerializer, UserSerializer, ProblemPublicSerializer, ProblemWithAnswerSerializer
-from .models import Problem, QuizSession, SessionProblem, SessionResult, WeaknessReport, WeakSubtype, Recommendation, SubtypeMastery, Post, Comment
+from .models import Problem, QuizSession, SessionProblem, SessionResult, WeaknessReport, WeakSubtype, Recommendation, SubtypeMastery, Post, Comment, ChatLog
 import random
 from datetime import date, timedelta
 from collections import defaultdict
-from .graph import coaching_graph, chat_graph
+from .graph import build_chat_state, chat_graph, coaching_graph
+from .problem_text import build_problem_text
 
 
 def _serialize_problem(problem, request, extra_fields=None):
@@ -526,6 +527,8 @@ class QuizSessionSubmitView(APIView):
                 'grading_answer':  correct_label,
                 'is_correct':      is_correct,
                 'explanation':     problem.explanation,
+                'hint':            problem.hint,
+                'wrong_reason':    problem.wrong_reasons.get(user_answer, ''),
                 'problem_subtype': problem.problem_subtype,
                 'difficulty':      problem.difficulty,
             })
@@ -620,7 +623,7 @@ class QuizSessionAnalysisView(APIView):
             if not r.is_correct:
                 subtype_stats[subtype]['wrong'] += 1
         weak_list = [(subtype, stats) for subtype, stats in subtype_stats.items() if stats['wrong'] > 0]
-        weak_list.sort(key=lambda x: x[1]['wrong'] / x[1]['total'], reverse=True)
+        weak_list.sort(key=lambda x: (x[1]['wrong'] / x[1]['total'], x[1]['wrong']), reverse=True)
         top3 = weak_list[:3]
         weak_subtypes = []
         for rank, (subtype, stats) in enumerate(top3, start=1):
@@ -753,9 +756,11 @@ class QuizSessionRecommendationsView(APIView):
             {
                 'problem_id':       r.problem.id,
                 'problem_subtype':  r.problem.problem_subtype,
-                'question_text':    r.problem.question_text,
+                'problem_text':     build_problem_text(r.problem),
                 'chapter_minor':    r.problem.chapter_minor,
                 'total_in_subtype': subtype_total[r.problem.problem_subtype],
+                'mistake':          r.problem.wrong_reasons.get(r.student_answer) or r.problem.hint,
+                'explanation':      r.problem.explanation or '',
             }
             for r in wrong_results
         ]
@@ -997,22 +1002,32 @@ class QuizSessionChatView(APIView):
         except Problem.DoesNotExist:
             return Response({'status': 'error', 'message': '문제를 찾을 수 없습니다.'}, status=status.HTTP_404_NOT_FOUND)
 
+        # 재도전 중에 고른 답은 서버에 저장되지 않아 화면에서 보내고, 없으면 제출 기록을 쓴다.
+        student_answer = str(request.data.get('student_answer') or '').strip()[:200]
+        if not student_answer:
+            student_answer = SessionResult.objects.filter(
+                session=session, problem=problem,
+            ).values_list('student_answer', flat=True).first() or ''
+
         # chat_graph 호출
-        result = chat_graph.invoke({
-            'problem_text':   problem.question_text,
-            'correct_answer': problem.answer,
-            'explanation':    problem.explanation,
-            'question':       question,
-            'history':        history,
-            'block_reason':   None,
-            'retry_count':    0,
-            'answer':         None,
-        })
+        result = chat_graph.invoke(build_chat_state(problem, student_answer, question, history))
+        block_reason = result.get('block_reason')
+        ChatLog.objects.create(
+            user=request.user,
+            session=session,
+            problem=problem,
+            student_answer=student_answer,
+            question=question,
+            answer=result['answer'],
+            is_blocked=block_reason is not None,
+            block_reason=block_reason or '',
+            fallback_reason=result['fallback_reason'] or '',
+        )
         return Response({'status': 'success', 'data': {
             'question':     question,
             'answer':       result['answer'],
-            'is_blocked':   result.get('block_reason') is not None,
-            'block_reason': result.get('block_reason'),
+            'is_blocked':   block_reason is not None,
+            'block_reason': block_reason,
         }})
 
 
