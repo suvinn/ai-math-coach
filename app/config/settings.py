@@ -38,13 +38,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
-# Vercel에서는 저절로 꺼진다(VERCEL은 Vercel이 넣어 주는 값이다).
-DEBUG = os.environ.get('DJANGO_DEBUG', 'false' if os.environ.get('VERCEL') else 'true').lower() == 'true'
+# 서버에 올렸거나 서버 DB에 연결했으면 끈다(VERCEL은 Vercel이 넣어 주는 값이다).
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false' if os.environ.get('VERCEL') or os.environ.get('DATABASE_URL') else 'true').lower() == 'true'
 
-# 서버 주소. 쉼표로 여러 개를 적을 수 있고, Vercel에서는 적지 않아도 된다.
+# 서버 주소. Vercel이 준 주소는 저절로 들어가고, 다른 주소를 쓰면 쉼표로 이어 적는다.
 ALLOWED_HOSTS = [
     host.strip()
-    for host in (os.environ.get('ALLOWED_HOSTS') or os.environ.get('VERCEL_PROJECT_PRODUCTION_URL', '')).split(',')
+    for name in ('ALLOWED_HOSTS', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL', 'VERCEL_URL')
+    for host in os.environ.get(name, '').split(',')
     if host.strip()
 ]
 
@@ -143,6 +144,12 @@ else:
     }
 
 
+# 로그인 시도 횟수를 센다. Vercel에서는 서버가 여러 개로 뜰 수 있어 메모리가 아니라 DB에 함께 센다.
+# 표는 처음 한 번 createcachetable로 만든다.
+if os.environ.get('DATABASE_URL'):
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'django_cache'}}
+
+
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
 
@@ -179,13 +186,6 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-
-# 서버에서는 빌드한 화면(front/dist)도 Django가 함께 보낸다. 개발할 때는 Vite가 보낸다.
-FRONT_DIST = BASE_DIR.parent / 'front' / 'dist'
-if not DEBUG:
-    MIDDLEWARE.insert(MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1, 'whitenoise.middleware.WhiteNoiseMiddleware')
-    WHITENOISE_ROOT = FRONT_DIST
-    WHITENOISE_IMMUTABLE_FILE_TEST = r'^/assets/'   # 내용이 바뀌면 파일 이름도 바뀌므로 오래 저장해도 된다
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

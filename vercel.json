@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["icn1"],
+  "services": {
+    "front": {
+      "root": "front/",
+      "framework": "vite",
+      "rewrites": [{ "source": "/((?!assets/|media/).*)", "destination": "/index.html" }]
+    },
+    "back": {
+      "root": ".",
+      "framework": "django",
+      "functions": {
+        "app/config/wsgi.py": {
+          "maxDuration": 60,
+          "regions": ["icn1"],
+          "excludeFiles": "{front,src,scripts,evals/results}/**"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    { "source": "/admin", "destination": { "service": "back" } },
+    { "source": "/(api|admin|static)/(.*)", "destination": { "service": "back" } },
+    { "source": "/(.*)", "destination": { "service": "front" } }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ]
+}

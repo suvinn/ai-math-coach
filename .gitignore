@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .env
+.env.server
 venv/
 .ipynb_checkpoints/
 
@@ -19,3 +20,5 @@ media/
 
 # collectstatic 결과
 app/staticfiles/
+
+.vercel/

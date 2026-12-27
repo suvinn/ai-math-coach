@@ -110,14 +110,24 @@ npm run dev
 
 ### 서버에 올리기
 
-Vercel에 앱을, Supabase에 DB를 둡니다. (Vercel 설정 파일은 준비하는 중입니다.)
+[`vercel.json`](vercel.json)이 화면(`front/`)과 서버(`app/`)를 한 Vercel 프로젝트에 올립니다. `/api`, `/admin`, `/static`은 Django가, 나머지는 Vue 화면이 받습니다. DB는 Supabase(Postgres)를 씁니다.
 
 | 환경 변수 | 뜻 |
 |---|---|
 | `SECRET_KEY`, `OPENAI_KEY` | 반드시 넣습니다. |
-| `DATABASE_URL` | Supabase의 Postgres 주소. 앱에는 transaction mode(6543번 포트), `migrate`에는 session mode(5432번 포트) 주소를 씁니다. |
-| `ALLOWED_HOSTS` | 서버 주소. 쉼표로 여러 개를 적습니다. Vercel에서는 기본 주소가 자동으로 채워집니다. |
+| `DATABASE_URL` | Supabase의 Postgres 주소. Vercel에는 transaction mode(6543번 포트) 주소를 넣습니다. |
 | `SIGNUP_CODE` | 이 코드를 아는 사람만 가입합니다. 비워 두면 가입이 막힙니다. |
 | `DAILY_CHAT_LIMIT` | 학생 한 명의 하루 챗봇 질문 수. 기본 30개입니다. |
+| `ALLOWED_HOSTS` | 직접 산 도메인을 쓸 때만 넣습니다. Vercel이 준 주소는 자동으로 채워집니다. |
 
-관리자 계정(`python manage.py createsuperuser`)으로 `/admin/`에 들어가면 학생별 오늘 질문 수와 이번 달 예상 비용을 보고, 하루 질문 수를 학생마다 바꿀 수 있습니다.
+DB는 처음 한 번, 그리고 모델이 바뀔 때 맥에서 준비합니다. 이때는 session mode(5432번 포트) 주소를 `DATABASE_URL`로 씁니다.
+
+```bash
+python manage.py migrate
+python manage.py createcachetable     # 처음 한 번. 로그인 시도 횟수를 세는 표
+python manage.py createsuperuser      # 처음 한 번. 관리자 계정
+```
+
+Supabase의 Data API는 쓰지 않으므로 끕니다. 테스트를 Postgres로 돌릴 때는 `DJANGO_DEBUG=true`를 함께 넣습니다.
+
+관리자 계정으로 `/admin/`에 들어가면 학생별 오늘 질문 수와 이번 달 예상 비용을 보고, 하루 질문 수를 학생마다 바꿀 수 있습니다.
