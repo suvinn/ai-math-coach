@@ -1,45 +1,20 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.conf import settings
-from .models import Problem, ProblemAsset, Comment, Post
+from .models import Problem, ProblemAsset
 
 User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password                = serializers.CharField(write_only=True)
-    # 선택 입력 — 빠른 진단에 사용
-    grade                   = serializers.CharField(required=False, default='중2', max_length=10)
-    current_chapter_major   = serializers.CharField(required=False, allow_blank=True, default='', max_length=50)
-    current_chapter_middle  = serializers.CharField(required=False, allow_blank=True, default='', max_length=50)
+    password = serializers.CharField(write_only=True)
 
     class Meta:
         model  = User
-        fields = [
-            'username', 'password', 'first_name',
-            'grade',
-            'current_chapter_major', 'current_chapter_middle',
-        ]
+        fields = ['username', 'password', 'first_name']
 
     def create(self, validated_data):
-        user = User.objects.create_user(
-            username   = validated_data['username'],
-            password   = validated_data['password'],
-            first_name = validated_data.get('first_name', ''),
-        )
-        user.grade                   = validated_data.get('grade', '중2')
-        user.current_chapter_major   = validated_data.get('current_chapter_major', '')
-        user.current_chapter_middle  = validated_data.get('current_chapter_middle', '')
-        user.save()
-        return user
-
-
-class UserSerializer(serializers.ModelSerializer):
-    name = serializers.CharField(source='first_name')
-
-    class Meta:
-        model  = User
-        fields = ['id', 'username', 'name']
+        return User.objects.create_user(**validated_data)
 
 
 class ProblemAssetSerializer(serializers.ModelSerializer):
@@ -60,7 +35,7 @@ class ProblemAssetSerializer(serializers.ModelSerializer):
 
 
 class ProblemPublicSerializer(serializers.ModelSerializer):
-    """퀴즈 풀이 화면용 (GET /quiz/sessions/{id}/problems, GET /problems/{id} 등)"""
+    """퀴즈 풀이 화면용 (GET /quiz/sessions/{id}/problems)"""
     problem_id = serializers.CharField(source="id")
     assets     = serializers.SerializerMethodField()
 
@@ -109,31 +84,3 @@ class ProblemWithAnswerSerializer(ProblemPublicSerializer):
         fields = ProblemPublicSerializer.Meta.fields + [
             "answer", "grading_answer", "explanation", "hint", "wrong_reasons",
         ]
-
-
-class CommentSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(source='user.username', read_only=True)
-    name     = serializers.CharField(source='user.first_name', read_only=True)
-
-    class Meta:
-        model  = Comment
-        fields = ['id', 'username', 'name', 'content', 'created_at', 'updated_at']
-        read_only_fields = ['id', 'username', 'name', 'created_at', 'updated_at']
-
-
-class PostSerializer(serializers.ModelSerializer):
-    username      = serializers.CharField(source='user.username', read_only=True)
-    name          = serializers.CharField(source='user.first_name', read_only=True)
-    comment_count = serializers.IntegerField(source='comments.count', read_only=True)
-
-    class Meta:
-        model  = Post
-        fields = ['id', 'username', 'name', 'title', 'content', 'comment_count', 'created_at', 'updated_at']
-        read_only_fields = ['id', 'username', 'name', 'comment_count', 'created_at', 'updated_at']
-
-
-class PostDetailSerializer(PostSerializer):
-    comments = CommentSerializer(many=True, read_only=True)
-
-    class Meta(PostSerializer.Meta):
-        fields = PostSerializer.Meta.fields + ['comments']

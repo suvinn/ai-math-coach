@@ -1,14 +1,7 @@
-# LangGraph 기반 AI 코칭 파이프라인.
-# views.py의 QuizSessionRecommendationsView에서 coaching_graph.invoke()로 호출.
+# LangGraph로 구성한 보완 문제 추천과 풀이 챗봇.
 #
-# 그래프 흐름:
-#   analyze ──(all_correct?)──▶ harder ──▶ END
-#            └──(has_wrong)──▶ feedback ──▶ rag ──▶ END
-#
-# invoke() 반환값(state)에서 views.py가 꺼내 쓰는 키:
-#   all_correct, ai_feedback,
-#   weak_subtypes_data  (오답 있을 때)
-#   harder_problem_ids  (전부 맞았을 때)
+# 추천: analyze(많이 틀린 유형 3개) ──▶ rag(같은 유형의 비슷한 문제) ──▶ END
+#       views.py의 QuizSessionRecommendationsView에서 부른다. API는 쓰지 않는다.
 
 import json
 import re
@@ -26,35 +19,21 @@ from langgraph.graph import StateGraph, END
 
 class CoachingState(TypedDict):
     # ── 입력 (views.py가 채워줌) ──────────────
-    session_id:     int
-    chapter_middle: str
-    session_type:   str
     solved_ids:     List[str]
-    all_correct:    bool
-
-    # wrong_problems: 오답 문제 목록
-    # [{ problem_id, problem_subtype, total_in_subtype, mistake, explanation }]
+    # 틀린 문제: [{ problem_id, problem_subtype, total_in_subtype }]
     # total_in_subtype: 이 세션에서 푼 같은 유형 문제 수 (같은 유형이면 모두 같은 값)
     wrong_problems: List[dict]
 
     # ── 노드 간 중간값 ────────────────────────
-    # [(subtype, wrong_count), ...]  — analyze_node가 채움
-    top3: List[Tuple[str, int]]
+    top3: List[Tuple[str, int]]   # [(유형, 틀린 수), ...]
 
     # ── 출력 (views.py가 읽어 DB 저장) ───────
-    ai_feedback: Optional[str]
-
-    # 오답 있을 때: 취약 유형별 추천 문제 데이터
     # [{
     #   rank, problem_subtype, wrong_count,
-    #   s1_ids:  [str]  — 하 난이도, 최대 2개 (index 0 = s1용, index 1 = s2용)
-    #   mid_ids: [str]  — 중 난이도, 최대 1개 (s1mid용)
+    #   s1_ids:  [str]  — 하 난이도, 최대 2개
+    #   mid_ids: [str]  — 중 난이도, 최대 1개
     # }]
     weak_subtypes_data: List[dict]
-
-    # 전부 맞았을 때: 더 어려운 문제 ID 목록
-    # [{ problem_id, difficulty, reason }]
-    harder_problem_ids: List[dict]
 
 
 def _get_client():
@@ -78,10 +57,7 @@ def similar_problem_ids(problem_id, problem_subtype, exclude_ids, limit, preferr
 
 
 def analyze_node(state: CoachingState) -> dict:
-    """오답을 subtype별로 집계해 top3 산출. all_correct면 아무것도 안 함."""
-    if state['all_correct']:
-        return {}
-
+    """오답을 유형별로 세어 top3를 고른다."""
     from collections import defaultdict
 
     subtype_stats = defaultdict(lambda: {'wrong': 0, 'total': 0})
@@ -107,41 +83,6 @@ def _write(**kwargs):
     response = _get_client().chat.completions.create(model=settings.OPENAI_CHAT_MODEL, **kwargs)
     record(response)
     return response
-
-
-def feedback_node(state: CoachingState) -> dict:
-    """취약 유형 Top3와, 그 유형에서 틀린 문제의 검수한 오답 이유·풀이로 LLM 피드백 생성."""
-    lines = []
-    for rank, (subtype, wrong_count) in enumerate(state['top3'], start=1):
-        lines.append(f'{rank}. {subtype} ({wrong_count}개 틀림)')
-        # 유형 이름만 주면 이름에서 짐작한 엉뚱한 방법을 알려 준다
-        for wp in state['wrong_problems']:
-            if wp['problem_subtype'] == subtype:
-                lines.append(f"   - 고른 답이 틀린 이유: {wp['mistake'] or '모름'} / 올바른 풀이: {wp['explanation']}")
-    subtype_text = '\n'.join(lines)
-
-    response = _write(
-        messages=[
-            {
-                'role': 'system',
-                'content': (
-                    '당신은 중학교 수학 학습 코치입니다. '
-                    '학생의 취약 유형을 분석해서 따뜻하고 구체적인 피드백을 제공해주세요. '
-                    '3문장 이내로 간결하게, "~해요"로 끝나는 말로 작성해주세요. '
-                    '푸는 방법은 함께 주는 틀린 이유와 풀이에 나온 것만 쓰고, 유형 이름만 보고 짐작하지 마세요. '
-                    '학생은 이 자료를 볼 수 없으니 자료 이야기는 하지 말고, 다음에 비슷한 문제를 풀 때 확인할 점을 알려주세요. '
-                    '문제에 나온 수나 정답은 말하지 마세요. '
-                    '$ 기호나 LaTeX는 쓰지 말고, 숫자가 꼭 필요하면 "2와 5 이외의 소인수"처럼 아라비아 숫자로 써주세요.'
-                ),
-            },
-            {
-                'role': 'user',
-                'content': f'학생이 다음 유형에서 틀렸습니다:\n{subtype_text}',
-            },
-        ],
-        max_completion_tokens=1000,  # 추론에 쓰는 토큰도 여기에 포함된다
-    )
-    return {'ai_feedback': response.choices[0].message.content}
 
 
 def rag_node(state: CoachingState) -> dict:
@@ -184,58 +125,14 @@ def rag_node(state: CoachingState) -> dict:
     return {'weak_subtypes_data': weak_subtypes_data}
 
 
-def harder_node(state: CoachingState) -> dict:
-    """전부 맞았을 때 더 어려운 문제 3개 추천."""
-    if state['session_type'] in ('normal', 'review_1'):
-        next_difficulties = ['중', '상']
-    else:
-        next_difficulties = ['상']
-
-    harder_problems = list(
-        Problem.objects.filter(
-            chapter_middle=state['chapter_middle'],
-            difficulty__in=next_difficulties,
-            is_quizable=True,
-        ).exclude(id__in=state['solved_ids']).order_by('id')[:3]
-    )
-
-    harder_problem_ids = [
-        {
-            'problem_id': p.id,
-            'difficulty': p.difficulty,
-            'reason':     f'현재 수준보다 높은 난이도 도전 문제 (난이도: {p.difficulty})',
-        }
-        for p in harder_problems
-    ]
-
-    return {
-        'ai_feedback':       '모든 문제를 맞혔어요! 더 어려운 문제에 도전해보세요.',
-        'harder_problem_ids': harder_problem_ids,
-    }
-
-
-def route_after_analyze(state: CoachingState) -> str:
-    return 'harder' if state['all_correct'] else 'feedback'
-
-
 def build_coaching_graph():
     graph = StateGraph(CoachingState)
 
-    graph.add_node('analyze',  analyze_node)
-    graph.add_node('feedback', feedback_node)
-    graph.add_node('rag',      rag_node)
-    graph.add_node('harder',   harder_node)
-
+    graph.add_node('analyze', analyze_node)
+    graph.add_node('rag',     rag_node)
     graph.set_entry_point('analyze')
-
-    graph.add_conditional_edges(
-        'analyze',
-        route_after_analyze,
-        {'feedback': 'feedback', 'harder': 'harder'},
-    )
-    graph.add_edge('feedback', 'rag')
-    graph.add_edge('rag',      END)
-    graph.add_edge('harder',   END)
+    graph.add_edge('analyze', 'rag')
+    graph.add_edge('rag', END)
 
     return graph.compile()
 

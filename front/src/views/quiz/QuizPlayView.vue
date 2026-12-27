@@ -19,9 +19,9 @@ const router = useRouter()
 const quiz = useQuizStore()
 const { toast, showToast } = useToast()
 
-// 세션이 없으면(직접 URL 진입 등) 설정 화면으로 돌려보냄
+// 세션이 없으면(직접 URL 진입 등) 단원 목록으로 돌려보냄
 if (!quiz.problems.length) {
-  router.replace('/quiz/setup')
+  router.replace('/')
 }
 
 const idx = ref(0)
@@ -108,7 +108,7 @@ async function finish() {
 </script>
 
 <template>
-  <FocusShell title="퀴즈" :toast="toast" :scroll-key="idx" @back="router.push('/')">
+  <FocusShell title="문제" :toast="toast" :scroll-key="idx" @back="router.push('/')">
     <template #topbar>
       <div class="prog"><i :style="{ width: pct + '%' }" /></div>
       <span class="count">{{ idx + 1 }} / {{ total }}</span>
@@ -208,7 +208,7 @@ async function finish() {
 }
 .play-badge--type {
   background: var(--blue-99);
-  color: var(--suql-accent);
+  color: var(--accent);
 }
 .play-badge[data-tone='positive'] {
   background: var(--green-99);

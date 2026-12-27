@@ -11,7 +11,7 @@ from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .graph import analyze_node, feedback_node, reveals_answer, similar_problem_ids
+from .graph import analyze_node, reveals_answer, similar_problem_ids
 from .models import (
     ApiUsage, ChatLog, Problem, ProblemEmbedding, QuizSession, SessionProblem, SessionResult, User,
 )
@@ -93,7 +93,7 @@ class AnalyzeNodeTests(SimpleTestCase):
             for subtype, wrong, total in stats
             for _ in range(wrong)
         ]
-        return analyze_node({'all_correct': False, 'wrong_problems': wrong_problems})['top3']
+        return analyze_node({'wrong_problems': wrong_problems})['top3']
 
     def test_오답률이_높은_유형이_먼저_온다(self):
         self.assertEqual(self.top3(('절반', 1, 2), ('전부', 4, 4)), [('전부', 4), ('절반', 1)])
@@ -160,48 +160,80 @@ class SimilarProblemTests(TestCase):
         self.assertEqual(self.pick(3), ['B', 'A', 'C'])
 
 
-class CoachingInputTests(QuizApiTestCase):
-    def test_고른_답의_오답_이유를_코칭에_넘긴다(self):
-        Problem.objects.filter(id=self.problem.id).update(wrong_reasons={'②': '부호를 바꾸지 않았어요.'}, hint='힌트')
-        with patch('quiz.views.coaching_graph.invoke', return_value={'ai_feedback': '피드백'}) as invoke:
-            self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
-        self.assertEqual(invoke.call_args.args[0]['wrong_problems'][0]['mistake'], '부호를 바꾸지 않았어요.')
+class RecommendationTests(QuizApiTestCase):
+    def recommend(self):
+        with patch('quiz.graph._get_client') as client:
+            data = self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations').data['data']
+        client.assert_not_called()   # 저장해 둔 벡터만 쓰고 API는 부르지 않는다
+        return data
 
     def test_비슷한_문제를_추천으로_저장한다(self):
         for problem_id, difficulty in (('A', '하'), ('B', '하'), ('C', '중')):
             _create_problem(problem_id, difficulty=difficulty)
-        llm = MagicMock()
-        llm.chat.completions.create.return_value = _completion('피드백')
-        with patch('quiz.graph._get_client', return_value=llm):
-            self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
-        weak = self.session.weakness_report.weak_subtypes.get()
-        self.assertEqual(
-            list(weak.rec_problems.order_by('order_index').values_list('order_index', 'problem_id')),
-            [(1, 'A'), (2, 'C'), (3, 'B')],
-        )
-        llm.embeddings.create.assert_not_called()   # 저장해 둔 벡터를 쓴다
+        data = self.recommend()
+        self.assertEqual([r['problem_id'] for r in data['recommendations']], ['A', 'C', 'B'])
+        self.assertEqual(data['weak_subtypes'][0]['original_problem_id'], self.problem.id)
+        self.assertEqual(self.recommend(), data)
+
+    def test_전에_푼_문제는_추천하지_않는다(self):
+        _create_problem('A')
+        old = QuizSession.objects.create(user=self.user, chapter_major='', chapter_middle='', problem_count=1)
+        SessionResult.objects.create(session=old, problem_id='A', student_answer='①', is_correct=True)
+        self.assertEqual(self.recommend()['recommendations'], [])
+
+
+class QuizFlowTests(QuizApiTestCase):
+    URL = '/api/v1/quiz/sessions'
+
+    def create(self, **body):
+        return self.client.post(self.URL, body, format='json')
+
+    def new_quiz(self, count=10, **body):
+        return self.create(chapter_major='부등식', chapter_middle='일차부등식', problem_count=count, **body)
+
+    def submit(self, session_id, problem_id, answer):
+        answers = [{'problem_id': problem_id, 'user_answer': answer}]
+        return self.client.post(f'{self.URL}/{session_id}/submit', {'answers': answers}, format='json')
+
+    def test_한_번_푼_문제는_새_문제로_내지_않는다(self):
+        self.assertEqual(self.new_quiz().data['message'], '이 범위의 문제를 모두 풀었어요.')
+        _create_problem('A')
+        _create_problem('B', problem_subtype='다른 유형')
+        session = self.new_quiz().data['data']['session_id']
+        self.assertEqual(set(SessionProblem.objects.filter(session=session).values_list('problem_id', flat=True)), {'A', 'B'})
+        only_b = self.new_quiz(problem_subtype='다른 유형').data['data']['session_id']
+        self.assertEqual(SessionProblem.objects.get(session=only_b).problem_id, 'B')
+
+    def test_다른_학생이_푼_문제는_새_문제다(self):
+        self.client.force_authenticate(User.objects.create_user('other'))
+        self.assertEqual(self.new_quiz().status_code, 201)
+        self.assertEqual(self.create(problem_ids=['P1'], parent_session_id=self.session.id).status_code, 404)
+        self.assertEqual(self.client.get('/api/v1/users/me/wrong-notes').data['data'], [])
+
+    def test_단원마다_푼_문제_수를_센다(self):
+        _create_problem('A', problem_subtype='다른 유형')
+        _create_problem('숨긴 문제', is_quizable=False)
+        unit, = self.client.get('/api/v1/units').data['data']
+        self.assertEqual((unit['total'], unit['solved']), (2, 1))
+        self.assertEqual([(s['total'], s['solved']) for s in unit['subtypes']], [(1, 0), (1, 1)])
+
+    def test_다시_풀어_맞히면_오답_노트에_표시한다(self):
+        def note():
+            row, = self.client.get('/api/v1/users/me/wrong-notes').data['data']
+            return row['wrong_count'], row['solved']
+        _create_problem('맞힌 문제')
+        SessionResult.objects.create(session=self.session, problem_id='맞힌 문제', student_answer='①', is_correct=True)
+        self.assertEqual(note(), (1, False))
+        for answer, expected in (('③', (2, False)), ('①', (2, True))):
+            again = self.create(problem_ids=['P1'], parent_session_id=self.session.id).data['data']
+            self.assertEqual(again['session_type'], 'review_1')
+            self.assertEqual(self.submit(again['session_id'], 'P1', answer).status_code, 200)
+            self.assertEqual(note(), expected)
 
 
 PASS  = '{"block": false, "reason": null}'
 RIGHT = '{"checks": [], "wrong": false}'
 WRONG = '{"checks": [], "wrong": true}'
-
-
-class CoachingFeedbackTests(SimpleTestCase):
-    @override_settings(OPENAI_CHAT_MODEL='test-model', OPENAI_CHAT_EFFORT='none')
-    def test_설정한_모델로_피드백을_만든다(self):
-        llm = MagicMock()
-        llm.chat.completions.create.return_value = _completion('피드백')
-        with patch('quiz.graph._get_client', return_value=llm):
-            state = {'top3': [('순환마디 찾기', 1)], 'wrong_problems': [
-                {'problem_subtype': '순환마디 찾기', 'mistake': '첫째 자리를 안 뺐어요.', 'explanation': '빼고 센다.'},
-                {'problem_subtype': '다른 유형', 'mistake': '다른 실수', 'explanation': ''},
-            ]}
-            self.assertEqual(feedback_node(state), {'ai_feedback': '피드백'})
-        sent = llm.chat.completions.create.call_args.kwargs
-        self.assertEqual((sent['model'], sent['reasoning_effort']), ('test-model', 'none'))
-        self.assertIn('첫째 자리를 안 뺐어요. / 올바른 풀이: 빼고 센다.', sent['messages'][1]['content'])
-        self.assertNotIn('다른 실수', sent['messages'][1]['content'])
 
 
 class RevealsAnswerTests(SimpleTestCase):
@@ -403,15 +435,6 @@ class UsageTests(ChatTestCase):
         with patch('quiz.usage.ApiUsage.objects.bulk_create', side_effect=RuntimeError), self.assertLogs('quiz.usage'):
             response = self.ask_paid(_paid(PASS), _paid(self.ANSWER), _paid(RIGHT))
         self.assertEqual(response.data['data']['answer'], self.ANSWER)
-
-    def test_코칭이_부른_API도_남긴다(self):
-        llm = MagicMock()
-        llm.chat.completions.create.return_value = _paid('피드백')
-        with patch('quiz.graph._get_client', return_value=llm):
-            self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
-        self.assertEqual(
-            list(self.user.api_usage.values_list('purpose', 'model', 'input_tokens')), [('coaching', 'gpt-6-luna', 1000)],
-        )
 
 
 class DailyLimitTests(ChatTestCase):
