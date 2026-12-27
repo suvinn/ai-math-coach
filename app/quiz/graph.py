@@ -18,6 +18,7 @@ import chromadb
 from django.conf import settings
 from .models import Problem
 from .problem_text import build_problem_text, table_to_text
+from .usage import record
 from langgraph.graph import StateGraph, END
 
 
@@ -59,7 +60,7 @@ def _get_client():
 
 
 def _get_collection():
-    chroma_client = chromadb.PersistentClient(path='./chroma_db')
+    chroma_client = chromadb.PersistentClient(path=str(settings.CHROMA_DIR))
     return chroma_client.get_collection('problems')
 
 
@@ -128,7 +129,9 @@ def _write(**kwargs):
     """학생에게 보일 글을 쓰는 모델을 부른다."""
     if settings.OPENAI_CHAT_EFFORT:
         kwargs['reasoning_effort'] = settings.OPENAI_CHAT_EFFORT
-    return _get_client().chat.completions.create(model=settings.OPENAI_CHAT_MODEL, **kwargs)
+    response = _get_client().chat.completions.create(model=settings.OPENAI_CHAT_MODEL, **kwargs)
+    record(response)
+    return response
 
 
 def feedback_node(state: CoachingState) -> dict:
@@ -190,10 +193,12 @@ def rag_node(state: CoachingState) -> dict:
             continue
 
         # 오답 문제 텍스트로 임베딩 생성
-        query_embedding = client.embeddings.create(
+        response = client.embeddings.create(
             model='text-embedding-3-small',
             input=[sample['problem_text']],
-        ).data[0].embedding
+        )
+        record(response)
+        query_embedding = response.data[0].embedding
 
         chapter_minor = sample.get('chapter_minor', '')
 
@@ -378,6 +383,7 @@ def _ask_json(system: str, content: str, **options) -> dict:
         response_format={'type': 'json_object'},
         **options,
     )
+    record(response)
     return json.loads(response.choices[0].message.content)
 
 

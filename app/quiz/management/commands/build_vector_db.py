@@ -38,8 +38,8 @@ class Command(BaseCommand):
             embeddings.extend(item.embedding for item in response.data)
             self.stdout.write(f'  {len(embeddings)}/{total} 완료')
 
-        # ChromaDB 컬렉션 재생성 (app/ 폴더 안에 저장)
-        chroma_client = chromadb.PersistentClient(path='./chroma_db')
+        # ChromaDB 컬렉션 재생성 (settings.CHROMA_DIR에 저장)
+        chroma_client = chromadb.PersistentClient(path=str(settings.CHROMA_DIR))
         if 'problems' in [c.name for c in chroma_client.list_collections()]:
             chroma_client.delete_collection('problems')
         collection = chroma_client.create_collection('problems')

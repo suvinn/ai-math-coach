@@ -105,3 +105,16 @@ npm run dev
 - `.env`의 `OPENAI_KEY`에는 OpenAI 공식 API 키를 넣습니다. `app/.env`가 있으면 그 파일을 먼저 읽습니다.
 - 프론트엔드는 기본으로 Vite 프록시(`/api` → `localhost:8000`)를 씁니다. API 주소를 바꾸려면 `front/.env.local`에 `VITE_API_BASE_URL`을 적습니다.
 - 문제 이미지(`media/`)는 레포에 포함되어 있지 않습니다.
+
+### 서버에 올리기
+
+`Dockerfile`이 화면을 빌드해 Django와 한 서버에 올립니다. 학생 기록은 SQLite에 저장하므로, 다시 배포해도 지워지지 않는 볼륨을 `/data`에 연결해야 합니다.
+
+| 환경 변수 | 뜻 |
+|---|---|
+| `SECRET_KEY`, `OPENAI_KEY` | 반드시 넣습니다. |
+| `ALLOWED_HOSTS` | 서버 주소. 쉼표로 여러 개를 적습니다. Railway에서는 자동으로 채워집니다. |
+| `SIGNUP_CODE` | 이 코드를 아는 사람만 가입합니다. 비워 두면 가입이 막힙니다. |
+| `DAILY_CHAT_LIMIT` | 학생 한 명의 하루 챗봇 질문 수. 기본 30개입니다. |
+
+관리자 계정(`python manage.py createsuperuser`)으로 `/admin/`에 들어가면 학생별 오늘 질문 수와 이번 달 예상 비용을 보고, 하루 질문 수를 학생마다 바꿀 수 있습니다.

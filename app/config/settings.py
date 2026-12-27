@@ -21,6 +21,10 @@ OPENAI_BASE_URL = 'https://api.openai.com/v1'
 OPENAI_CHAT_MODEL = os.environ.get('OPENAI_CHAT_MODEL', 'gpt-6-luna')
 OPENAI_CHAT_EFFORT = os.environ.get('OPENAI_CHAT_EFFORT', 'low')  # 추론을 지원하지 않는 모델이면 빈 값
 OPENAI_CHECK_MODEL = os.environ.get('OPENAI_CHECK_MODEL', 'gpt-5.4-mini')
+# 학생 한 명이 하루(한국 시간)에 할 수 있는 챗봇 질문 수. 관리자 화면에서 학생마다 다르게 정할 수 있다.
+DAILY_CHAT_LIMIT = int(os.environ.get('DAILY_CHAT_LIMIT', 30))
+# 이 코드를 아는 사람만 가입할 수 있다. 비워 두면 서버에서는 가입이 막히고, 개발할 때는 열려 있다.
+SIGNUP_CODE = os.environ.get('SIGNUP_CODE', '').strip()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -32,10 +36,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# 서버에서는 Dockerfile이 DJANGO_DEBUG=false로 끈다.
+DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
 
-ALLOWED_HOSTS = []
+# 서버 주소. 쉼표로 여러 개를 적을 수 있고, Railway에서는 적지 않아도 된다.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in (os.environ.get('ALLOWED_HOSTS') or os.environ.get('RAILWAY_PUBLIC_DOMAIN', '')).split(',')
+    if host.strip()
+]
+
+# 학생 기록과 벡터 DB를 두는 곳. 서버에서는 다시 배포해도 지워지지 않는 볼륨을 적는다.
+DATA_DIR = Path(os.environ.get('DATA_DIR') or BASE_DIR)
+CHROMA_DIR = DATA_DIR / 'chroma_db'
 
 
 # Application definition
@@ -63,14 +76,23 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+# 서버에서는 화면과 API가 같은 주소라서 다른 주소를 허용하지 않는다.
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://localhost:3000",
-]
+] if DEBUG else []
 CORS_ALLOW_CREDENTIALS = True
 
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_HTTPONLY = True
+
+if not DEBUG:
+    # HTTPS는 앞단의 서버(Railway 등)가 처리하고 이 헤더로 알려 준다.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24
 
 ROOT_URLCONF = 'config.urls'
 
@@ -81,6 +103,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # 비밀번호와 초대 코드를 마구 넣어 보지 못하게 로그인과 가입만 횟수를 제한한다.
+    'DEFAULT_THROTTLE_CLASSES': ['rest_framework.throttling.ScopedRateThrottle'],
+    'DEFAULT_THROTTLE_RATES': {'auth': '20/min'},
+    'NUM_PROXIES': None if DEBUG else 1,
 }
 
 TEMPLATES = [
@@ -108,7 +134,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': DATA_DIR / 'db.sqlite3',
+        'OPTIONS': {'timeout': 20},
     }
 }
 
@@ -137,7 +164,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Seoul'   # 하루 질문 수와 연속 학습일이 한국 날짜로 바뀌게 한다
 
 USE_I18N = True
 
@@ -147,7 +174,15 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# 서버에서는 빌드한 화면(front/dist)도 Django가 함께 보낸다. 개발할 때는 Vite가 보낸다.
+FRONT_DIST = BASE_DIR.parent / 'front' / 'dist'
+if not DEBUG:
+    MIDDLEWARE.insert(MIDDLEWARE.index('django.middleware.security.SecurityMiddleware') + 1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+    WHITENOISE_ROOT = FRONT_DIST
+    WHITENOISE_IMMUTABLE_FILE_TEST = r'^/assets/'   # 내용이 바뀌면 파일 이름도 바뀌므로 오래 저장해도 된다
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

@@ -23,7 +23,12 @@ const messages      = ref([])    // [{ who: 'ai'|'user', text: string }]
 const inputText     = ref('')
 const sending       = ref(false)
 const chatBottom    = ref(null)
-const inputBlocked  = ref(false) // 토큰 초과 시 입력창 비활성화
+const inputBlocked  = ref('')    // 더 질문할 수 없는 이유. 있으면 입력창을 끈다
+
+const BLOCKED = {
+  token_exceeded: '대화가 너무 길어졌어요. 뒤로 가서 새로 시작해주세요.',
+  daily_limit: '오늘은 더 질문할 수 없어요.',
+}
 
 // 첫 AI 인사말
 onMounted(() => {
@@ -60,10 +65,8 @@ async function send() {
 
     messages.value.push({ who: 'ai', text: data.answer })
 
-    // 토큰 초과로 차단된 경우 입력창 비활성화
-    if (data.is_blocked && data.block_reason === 'token_exceeded') {
-      inputBlocked.value = true
-    }
+    // 대화가 너무 길거나 오늘 질문을 다 썼으면 입력창 비활성화
+    if (data.block_reason in BLOCKED) inputBlocked.value = BLOCKED[data.block_reason]
   } catch {
     showToast('답변을 받지 못했어요', 'negative', 'circle-exclamation')
     messages.value.push({ who: 'ai', text: '죄송해요, 잠시 후 다시 시도해주세요.' })
@@ -115,10 +118,10 @@ async function scrollBottom() {
     </div>
 
     <template #foot>
-      <!-- 토큰 초과 안내 배너 -->
+      <!-- 더 질문할 수 없는 이유 -->
       <div v-if="inputBlocked" class="blocked-banner">
         <WdsIcon name="circle-exclamation" :size="14" color="var(--label-assistive)" />
-        <span>대화가 너무 길어졌어요. 뒤로 가서 새로 시작해주세요.</span>
+        <span>{{ inputBlocked }}</span>
       </div>
 
       <div class="chat-input-row">
@@ -126,13 +129,14 @@ async function scrollBottom() {
           v-model="inputText"
           class="chat-input"
           placeholder="질문을 입력하세요…"
-          :disabled="sending || inputBlocked"
+          maxlength="500"
+          :disabled="sending || !!inputBlocked"
           @keyup.enter="send"
         />
         <button
           class="send-btn"
           aria-label="보내기"
-          :disabled="!inputText.trim() || sending || inputBlocked"
+          :disabled="!inputText.trim() || sending || !!inputBlocked"
           @click="send"
         >
           <WdsIcon name="arrow-right" :size="20" color="#fff" />

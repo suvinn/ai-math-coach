@@ -1,4 +1,7 @@
+from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, get_user_model
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.middleware.csrf import get_token
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -12,6 +15,9 @@ from datetime import date, timedelta
 from collections import defaultdict
 from .graph import build_chat_state, chat_graph, coaching_graph
 from .problem_text import build_problem_text
+from .usage import chat_limit, chats_today, track
+
+MAX_QUESTION_CHARS = 500
 
 
 def _serialize_problem(problem, request, extra_fields=None):
@@ -40,10 +46,29 @@ def _make_warning(requested, actual):
 User = get_user_model()
 
 
+def signup_mode():
+    """open: 누구나 가입(개발용), code: 초대 코드가 있어야 가입, closed: 가입할 수 없음"""
+    if settings.SIGNUP_CODE:
+        return 'code'
+    return 'open' if settings.DEBUG else 'closed'
+
+
 class RegisterView(APIView):
     permission_classes = [AllowAny]
+    throttle_scope = 'auth'
+
+    def get(self, request):
+        return Response({'status': 'success', 'data': {'mode': signup_mode()}})
 
     def post(self, request):
+        mode = signup_mode()
+        code = str(request.data.get('signup_code') or '').strip()
+        if mode == 'closed':
+            return Response({'status': 'error', 'message': '지금은 가입할 수 없어요.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        if mode == 'code' and not constant_time_compare(code, settings.SIGNUP_CODE):
+            return Response({'status': 'error', 'message': '초대 코드가 맞지 않아요.'},
+                            status=status.HTTP_403_FORBIDDEN)
         serializer = RegisterSerializer(data=request.data)
         if not serializer.is_valid():
             return Response({'status': 'error', 'message': serializer.errors},
@@ -62,6 +87,7 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_scope = 'auth'
 
     def post(self, request):
         username = request.data.get('username')
@@ -767,18 +793,19 @@ class QuizSessionRecommendationsView(APIView):
 
         # ── coaching_graph 호출 ─────────────────────────────────────
         try:
-            state = coaching_graph.invoke({
-                'session_id':          session.id,
-                'chapter_middle':      session.chapter_middle,
-                'session_type':        session.session_type,
-                'solved_ids':          solved_ids,
-                'all_correct':         all_correct,
-                'wrong_problems':      wrong_problems,
-                'top3':                [],
-                'ai_feedback':         None,
-                'weak_subtypes_data':  [],
-                'harder_problem_ids':  [],
-            })
+            with track(request.user, 'coaching'):
+                state = coaching_graph.invoke({
+                    'session_id':          session.id,
+                    'chapter_middle':      session.chapter_middle,
+                    'session_type':        session.session_type,
+                    'solved_ids':          solved_ids,
+                    'all_correct':         all_correct,
+                    'wrong_problems':      wrong_problems,
+                    'top3':                [],
+                    'ai_feedback':         None,
+                    'weak_subtypes_data':  [],
+                    'harder_problem_ids':  [],
+                })
         except Exception:
             state = {
                 'all_correct':        all_correct,
@@ -921,10 +948,10 @@ class UserDashboardView(APIView):
                 'session_id':     latest_session.id,
                 'chapter_middle': latest_session.chapter_middle,
                 'accuracy':       round(latest_session.score / latest_session.problem_count, 2) if latest_session.score is not None else None,
-                'created_at':     latest_session.created_at.strftime('%Y-%m-%d'),
+                'created_at':     timezone.localtime(latest_session.created_at).strftime('%Y-%m-%d'),
             }
         return Response({'status': 'success', 'data': {
-            'user': {'name': user.first_name or user.username, 'grade': user.grade, 'joined_days': (date.today() - user.date_joined.date()).days + 1},
+            'user': {'name': user.first_name or user.username, 'grade': user.grade, 'joined_days': (date.today() - timezone.localtime(user.date_joined).date()).days + 1},
             'streak': user.streak, 'total_solved': user.total_solved,
             'total_problem_count': total_problem_count, 'mastered_count': mastered_count,
             'solving_count': solving_count, 'total_subtype_count': total_subtype_count,
@@ -997,6 +1024,8 @@ class QuizSessionChatView(APIView):
         history    = request.data.get('history', [])
         if not problem_id or not question:
             return Response({'status': 'error', 'message': 'problem_id와 question은 필수입니다.'}, status=status.HTTP_400_BAD_REQUEST)
+        if len(question) > MAX_QUESTION_CHARS:
+            return Response({'status': 'error', 'message': f'질문은 {MAX_QUESTION_CHARS}자까지 쓸 수 있어요.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             problem = Problem.objects.get(id=problem_id)
         except Problem.DoesNotExist:
@@ -1009,8 +1038,18 @@ class QuizSessionChatView(APIView):
                 session=session, problem=problem,
             ).values_list('student_answer', flat=True).first() or ''
 
+        # 오늘 질문을 다 썼으면 API를 부르지 않고 알려 준다.
+        limit = chat_limit(request.user)
+        if chats_today(request.user) >= limit:
+            answer = (f'오늘 할 수 있는 질문 {limit}개를 모두 썼어요. 해설을 다시 읽어 보고, 내일 또 물어봐 주세요.'
+                      if limit else '지금은 챗봇을 쓸 수 없어요. 궁금한 점은 선생님께 물어봐 주세요.')
+            return Response({'status': 'success', 'data': {
+                'question': question, 'answer': answer, 'is_blocked': True, 'block_reason': 'daily_limit',
+            }})
+
         # chat_graph 호출
-        result = chat_graph.invoke(build_chat_state(problem, student_answer, question, history))
+        with track(request.user, 'chat'):
+            result = chat_graph.invoke(build_chat_state(problem, student_answer, question, history))
         block_reason = result.get('block_reason')
         ChatLog.objects.create(
             user=request.user,

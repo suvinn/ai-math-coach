@@ -1,15 +1,18 @@
+from datetime import timedelta
 from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from .graph import analyze_node, feedback_node, reveals_answer
-from .models import ChatLog, Problem, QuizSession, SessionProblem, SessionResult, User
+from .models import ApiUsage, ChatLog, Problem, QuizSession, SessionProblem, SessionResult, User
 from .problem_text import build_problem_text
+from .usage import cost, start_of_today
 
 
 def _completion(text):
@@ -194,7 +197,7 @@ class RevealsAnswerTests(SimpleTestCase):
         self.assertFalse(reveals_answer('$-4ab^2$의 부호를 보세요.', '① $4ab^{2}$'))
 
 
-class ChatTests(QuizApiTestCase):
+class ChatTestCase(QuizApiTestCase):
     ANSWER = '양변에서 7을 먼저 빼면 어떻게 될까요?'
 
     def setUp(self):
@@ -216,6 +219,8 @@ class ChatTests(QuizApiTestCase):
     def tutor_prompt(self):
         return self.llm.chat.completions.create.call_args_list[1].kwargs['messages'][0]['content']
 
+
+class ChatTests(ChatTestCase):
     def test_식과_힌트와_고른_답의_오답_이유를_넘긴다(self):
         self.ask([PASS, self.ANSWER, RIGHT])
         for text in (r'$4 x+7 \leq 19$', '[학생이 고른 답]\n②', '상수항을 먼저 옮겨 보세요.', '부호를 바꾸지 않았어요.'):
@@ -303,3 +308,135 @@ class BuildVectorDbTests(TestCase):
         with self.assertRaises(CommandError):
             call_command('build_vector_db', stdout=StringIO())
         self.chroma.assert_not_called()
+
+
+def _paid(content, model='gpt-6-luna', tokens=(1000, 200, 100)):
+    """토큰 수가 들어 있는 답변"""
+    response = _completion(content)
+    response.model = model
+    response.usage = SimpleNamespace(
+        prompt_tokens=tokens[0], completion_tokens=tokens[2],
+        prompt_tokens_details=SimpleNamespace(cached_tokens=tokens[1]),
+    )
+    return response
+
+
+class UsageTests(ChatTestCase):
+    def ask_paid(self, *replies):
+        llm = MagicMock()
+        llm.chat.completions.create.side_effect = replies
+        with patch('quiz.graph._get_client', return_value=llm):
+            return self.client.post(
+                f'/api/v1/quiz/sessions/{self.session.id}/chat',
+                {'problem_id': self.problem.id, 'question': '왜 틀렸어요?'}, format='json',
+            )
+
+    def test_챗봇이_부른_API를_모두_남기고_비용을_계산한다(self):
+        check = 'gpt-5.4-mini-2026-03-17'
+        self.ask_paid(_paid(PASS, check), _paid(self.ANSWER), _paid(RIGHT, check))
+        rows = list(self.user.api_usage.order_by('id'))
+        self.assertEqual([(r.purpose, r.model) for r in rows], [('chat', check), ('chat', 'gpt-6-luna'), ('chat', check)])
+        self.assertEqual((rows[0].input_tokens, rows[0].cached_tokens, rows[0].output_tokens), (1000, 200, 100))
+        # 가격표: mini 0.75 / 0.075 / 4.5, luna 0.1 / 0.01 / 0.5 (100만 토큰당 달러)
+        self.assertAlmostEqual(cost(rows), (2 * (800 * .75 + 200 * .075 + 100 * 4.5) + 800 * .1 + 200 * .01 + 100 * .5) / 1e6)
+        self.assertIsNone(cost([ApiUsage(model='모르는 모델', input_tokens=1)]))
+
+    def test_도중에_실패해도_그때까지_쓴_토큰은_남긴다(self):
+        with self.assertRaises(RuntimeError):
+            self.ask_paid(_paid(PASS), RuntimeError('API 오류'))
+        self.assertEqual(self.user.api_usage.count(), 1)
+
+    def test_기록하지_못해도_답변은_보낸다(self):
+        with patch('quiz.usage.ApiUsage.objects.bulk_create', side_effect=RuntimeError), self.assertLogs('quiz.usage'):
+            response = self.ask_paid(_paid(PASS), _paid(self.ANSWER), _paid(RIGHT))
+        self.assertEqual(response.data['data']['answer'], self.ANSWER)
+
+    def test_코칭이_부른_API도_남긴다(self):
+        llm, collection = MagicMock(), MagicMock()
+        llm.chat.completions.create.return_value = _paid('피드백')
+        llm.embeddings.create.return_value = SimpleNamespace(
+            data=[SimpleNamespace(embedding=[0.1])], model='text-embedding-3-small', usage=SimpleNamespace(prompt_tokens=50),
+        )
+        collection.query.return_value = {'ids': [[]]}
+        with patch('quiz.graph._get_client', return_value=llm), patch('quiz.graph._get_collection', return_value=collection):
+            self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
+        self.assertEqual(
+            sorted(self.user.api_usage.values_list('purpose', 'model', 'input_tokens')),
+            [('coaching', 'gpt-6-luna', 1000), ('coaching', 'text-embedding-3-small', 50)],
+        )
+
+
+class DailyLimitTests(ChatTestCase):
+    def block_reason(self):
+        return self.ask([PASS, self.ANSWER, RIGHT]).data['data']['block_reason']
+
+    @override_settings(DAILY_CHAT_LIMIT=2)
+    def test_정한_수를_넘으면_API를_부르지_않는다(self):
+        self.assertEqual([self.block_reason() for _ in range(3)], [None, None, 'daily_limit'])
+        self.llm.chat.completions.create.assert_not_called()
+        self.assertEqual(ChatLog.objects.count(), 2)
+
+    @override_settings(DAILY_CHAT_LIMIT=1)
+    def test_한국_시간으로_날이_바뀌면_다시_물을_수_있다(self):
+        self.block_reason()
+        midnight = start_of_today()
+        self.assertEqual((midnight.hour, midnight.utcoffset().total_seconds()), (0, 9 * 3600))
+        ChatLog.objects.update(created_at=midnight)
+        self.assertEqual(self.block_reason(), 'daily_limit')
+        ChatLog.objects.update(created_at=midnight - timedelta(seconds=1))
+        self.assertIsNone(self.block_reason())
+
+    @override_settings(DAILY_CHAT_LIMIT=1)
+    def test_다른_학생의_질문은_세지_않고_학생마다_다르게_정한다(self):
+        self.block_reason()
+        ChatLog.objects.update(user=User.objects.create_user(username='other'))
+        self.assertIsNone(self.block_reason())
+        self.user.daily_chat_limit = 5
+        self.assertIsNone(self.block_reason())
+        self.user.daily_chat_limit = 0
+        self.assertEqual(self.block_reason(), 'daily_limit')
+
+    def test_너무_긴_질문은_받지_않는다(self):
+        self.assertEqual(self.ask([], question='가' * 501).status_code, 400)
+        self.llm.chat.completions.create.assert_not_called()
+
+
+class SignupTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def signup(self, **body):
+        body = {'username': 'new', 'password': 'test-only', 'first_name': '별명', **body}
+        return APIClient().post('/api/v1/auth/register', body, format='json').status_code
+
+    def mode(self):
+        return APIClient().get('/api/v1/auth/register').data['data']['mode']
+
+    @override_settings(DEBUG=False, SIGNUP_CODE='')
+    def test_서버에서_코드를_정하지_않으면_가입할_수_없다(self):
+        self.assertEqual((self.mode(), self.signup(), self.signup(signup_code='')), ('closed', 403, 403))
+        self.assertFalse(User.objects.exists())
+
+    @override_settings(DEBUG=False, SIGNUP_CODE='초대-abc')
+    def test_초대_코드가_맞아야_가입한다(self):
+        self.assertEqual((self.mode(), self.signup(), self.signup(signup_code='틀림')), ('code', 403, 403))
+        self.assertEqual(self.signup(signup_code=' 초대-abc '), 201)
+        self.assertEqual(User.objects.get().first_name, '별명')
+
+    @override_settings(DEBUG=True, SIGNUP_CODE='')
+    def test_개발할_때는_코드_없이_가입한다(self):
+        self.assertEqual((self.mode(), self.signup()), ('open', 201))
+
+    @override_settings(DEBUG=False, SIGNUP_CODE='초대-abc')
+    def test_여러_번_틀리면_잠시_막는다(self):
+        self.assertEqual({self.signup(signup_code=str(i)) for i in range(20)}, {403})
+        self.assertEqual(self.signup(signup_code='초대-abc'), 429)
+
+
+class AdminTests(TestCase):
+    def test_학생별_사용량이_보인다(self):
+        self.client.force_login(User.objects.create_superuser('teacher', password='test-only'))
+        student = User.objects.create_user('student')
+        ApiUsage.objects.create(user=student, purpose='chat', model='gpt-6-luna', input_tokens=1_000_000)
+        self.assertContains(self.client.get('/admin/quiz/user/'), '$0.100')
+        self.assertContains(self.client.get('/admin/quiz/apiusage/'), 'gpt-6-luna')

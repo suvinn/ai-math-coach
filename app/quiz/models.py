@@ -11,6 +11,10 @@ class User(AbstractUser):
     # 회원가입 시 입력한 현재 진도 — 빠른 진단 세션 자동 생성에 사용
     current_chapter_major  = models.CharField(max_length=50, blank=True, default='')
     current_chapter_middle = models.CharField(max_length=50, blank=True, default='')
+    daily_chat_limit = models.PositiveSmallIntegerField(
+        '하루 질문 수', null=True, blank=True,
+        help_text='비워 두면 기본값(DAILY_CHAT_LIMIT)을 쓰고, 0이면 챗봇을 막는다.',
+    )
 
     class Meta:
         db_table = 'user'
@@ -240,3 +244,20 @@ class ChatLog(models.Model):
     class Meta:
         db_table = 'chat_log'
         ordering = ['created_at']
+
+
+class ApiUsage(models.Model):
+    """OpenAI를 한 번 부를 때마다 한 행. 비용은 볼 때 가격표로 계산한다."""
+    user          = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='api_usage')
+    purpose       = models.CharField(max_length=20, choices=[('chat', '챗봇'), ('coaching', 'AI 코칭')])
+    model         = models.CharField(max_length=60)
+    input_tokens  = models.PositiveIntegerField()
+    cached_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    created_at    = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'api_usage'
+        ordering = ['-created_at']
+        verbose_name = verbose_name_plural = 'API 사용량'
+        indexes = [models.Index(fields=['user', 'created_at'])]

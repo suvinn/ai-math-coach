@@ -17,14 +17,21 @@ export const useAuthStore = defineStore('auth', () => {
 
   // grade, current_chapter_major, current_chapter_middle 는 선택 입력
   // 반환값: { username, name, diagnosis_session_id? }
-  async function register(username, password, name, { grade, chapterMajor, chapterMiddle } = {}) {
+  async function register(username, password, name, { grade, chapterMajor, chapterMiddle, signupCode } = {}) {
     const payload = { username, password, first_name: name }
     if (grade)         payload.grade                  = grade
     if (chapterMajor)  payload.current_chapter_major  = chapterMajor
     if (chapterMiddle) payload.current_chapter_middle = chapterMiddle
 
+    if (signupCode)    payload.signup_code            = signupCode
+
     const res = await api.post('/auth/register', payload)
     return unwrap(res)   // { username, name, diagnosis_session_id? }
+  }
+
+  // 'open' | 'code' | 'closed' — 확인하지 못하면 가입 버튼을 숨긴다
+  async function signupMode() {
+    try { return unwrap(await api.get('/auth/register')).mode } catch { return 'closed' }
   }
 
   async function logout() {
@@ -42,5 +49,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, checked, isLoggedIn, login, register, logout, fetchMe }
+  return { user, checked, isLoggedIn, login, register, signupMode, logout, fetchMe }
 })

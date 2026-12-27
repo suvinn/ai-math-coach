@@ -16,3 +16,6 @@ chroma_db/
 db.sqlite3
 
 media/
+
+# collectstatic 결과
+app/staticfiles/

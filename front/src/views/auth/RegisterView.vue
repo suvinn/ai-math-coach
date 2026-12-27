@@ -25,6 +25,8 @@ const name            = ref('')
 const username        = ref('')
 const password        = ref('')
 const passwordConfirm = ref('')
+const needsCode       = ref(false)   // 초대 코드가 있어야 가입할 수 있는 서버인지
+const signupCode      = ref('')
 
 // step 2
 const GRADES = ['중1', '중2', '중3', '고1', '고2', '고3']
@@ -39,6 +41,9 @@ const middleOptions  = computed(() => {
 })
 
 onMounted(async () => {
+  const mode = await auth.signupMode()
+  if (mode === 'closed') return router.replace('/login')
+  needsCode.value = mode === 'code'
   try {
     const data = unwrap(await api.get('/chapters'))
     chapters.value = data || []
@@ -56,6 +61,10 @@ function goStep2() {
     showToast('모든 항목을 입력해주세요', 'negative', 'circle-exclamation')
     return
   }
+  if (needsCode.value && !signupCode.value.trim()) {
+    showToast('선생님께 받은 초대 코드를 입력해주세요', 'negative', 'circle-exclamation')
+    return
+  }
   if (password.value !== passwordConfirm.value) {
     showToast('비밀번호가 일치하지 않아요', 'negative', 'circle-exclamation')
     return
@@ -71,10 +80,13 @@ async function onRegister(skip = false) {
   try {
     const registerData = await auth.register(
       username.value, password.value, name.value,
-      skip ? {} : {
-        grade:         grade.value,
-        chapterMajor:  chapterMajor.value  || undefined,
-        chapterMiddle: chapterMiddle.value || undefined,
+      {
+        signupCode: signupCode.value.trim() || undefined,
+        ...(skip ? {} : {
+          grade:         grade.value,
+          chapterMajor:  chapterMajor.value  || undefined,
+          chapterMiddle: chapterMiddle.value || undefined,
+        }),
       }
     )
 
@@ -115,6 +127,7 @@ async function onRegister(skip = false) {
       </div>
 
       <div class="stack-16">
+        <WdsField v-if="needsCode" v-model="signupCode" label="초대 코드" placeholder="선생님께 받은 코드를 입력하세요" autocomplete="off" />
         <WdsField v-model="name"            label="이름"        placeholder="이름을 입력하세요" />
         <WdsField v-model="username"        label="아이디"      placeholder="사용할 아이디를 입력하세요" autocomplete="username" />
         <WdsField v-model="password"        label="비밀번호"    type="password" placeholder="비밀번호를 입력하세요"      autocomplete="new-password" />
