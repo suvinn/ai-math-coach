@@ -1,19 +1,16 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuizStore } from '@/stores/quiz'
-import { useToast } from '@/composables/useToast'
 import FocusShell from '@/components/common/FocusShell.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 
 const router = useRouter()
 const quiz = useQuizStore()
-const { toast, showToast } = useToast()
 
 if (!quiz.submitResult) router.replace('/')
 
 const result = computed(() => quiz.submitResult)
-const loading = ref(false)
 
 // 틀린 문제를 유형별로 센다. 많이 틀린 유형이 먼저 온다.
 const wrongSubtypes = computed(() => {
@@ -24,20 +21,14 @@ const wrongSubtypes = computed(() => {
   return Object.entries(counts).sort((a, b) => b[1] - a[1])
 })
 
-async function review() {
-  loading.value = true
-  try {
-    await quiz.startReviewFromSession()
-    router.push('/review/play')
-  } catch {
-    showToast('문제를 불러오지 못했어요', 'negative', 'circle-exclamation')
-    loading.value = false
-  }
+function review() {
+  quiz.startReviewFromResult()
+  router.push('/review/play')
 }
 </script>
 
 <template>
-  <FocusShell title="결과" :back="false" :toast="toast">
+  <FocusShell title="결과" :back="false">
     <template v-if="result">
       <div class="score">
         <strong>{{ result.score }}<span> / {{ result.total }}</span></strong>
@@ -60,9 +51,7 @@ async function review() {
         <WdsButton :variant="wrongSubtypes.length ? 'secondary' : 'primary'" :block="!wrongSubtypes.length" @click="router.push('/')">
           처음으로
         </WdsButton>
-        <WdsButton v-if="wrongSubtypes.length" block :disabled="loading" @click="review">
-          {{ loading ? '준비 중…' : '틀린 유형 다시 풀기' }}
-        </WdsButton>
+        <WdsButton v-if="wrongSubtypes.length" block @click="review">틀린 문제 다시 풀기</WdsButton>
       </div>
     </template>
   </FocusShell>

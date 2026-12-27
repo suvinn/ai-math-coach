@@ -24,7 +24,8 @@ if (!quiz.problems.length) {
   router.replace('/')
 }
 
-const idx = ref(0)
+// 풀다 만 숙제는 아직 답하지 않은 첫 문제부터 시작한다.
+const idx = ref(Math.max(0, quiz.problems.findIndex((p) => !quiz.answers[p.problem_id])))
 const answer = ref('')
 const selectedLabels = ref([]) // 복수정답(체크박스) 모드에서 선택된 라벨들
 const submitting = ref(false)
@@ -68,6 +69,13 @@ function restoreAnswer(problemId) {
   selectedLabels.value = saved ? saved.split(',').map((s) => s.trim()).filter(Boolean) : []
 }
 
+if (current.value) restoreAnswer(current.value.problem_id)
+
+function leave() {
+  if (current.value && answer.value.trim()) quiz.setAnswer(current.value.problem_id, answer.value.trim())
+  router.push('/')
+}
+
 function next() {
   if (!answer.value.trim()) {
     showToast('답을 입력해주세요', 'negative', 'circle-exclamation')
@@ -108,7 +116,7 @@ async function finish() {
 </script>
 
 <template>
-  <FocusShell title="문제" :toast="toast" :scroll-key="idx" @back="router.push('/')">
+  <FocusShell title="숙제" :toast="toast" :scroll-key="idx" @back="leave">
     <template #topbar>
       <div class="prog"><i :style="{ width: pct + '%' }" /></div>
       <span class="count">{{ idx + 1 }} / {{ total }}</span>

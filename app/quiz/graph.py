@@ -46,7 +46,11 @@ def similar_problem_ids(problem_id, problem_subtype, exclude_ids, limit, preferr
     난이도가 맞는 문제가 먼저고, 그 안에서 틀린 문제와 본문이 비슷한 것이 먼저다.
     보완 문제는 같은 유형이어야 하므로 모자라도 다른 유형으로 채우지 않는다.
     """
-    problems = Problem.objects.filter(problem_subtype=problem_subtype, is_quizable=True).exclude(id__in=exclude_ids)
+    problems = Problem.objects.filter(
+        problem_subtype=problem_subtype, is_quizable=True,
+        # 다른 단원에 이름이 같은 유형이 있다. 예: 부등식과 연립방정식의 '도형에 대한 문제'
+        chapter_middle__in=Problem.objects.filter(id=problem_id).values('chapter_middle'),
+    ).exclude(id__in=exclude_ids)
     order = [Case(When(difficulty=preferred_difficulty, then=0), default=1)]
     # 벡터 거리는 Postgres에서만 잰다. 개발용 SQLite에서는 유형과 난이도만 맞춘다.
     if connection.vendor == 'postgresql':
