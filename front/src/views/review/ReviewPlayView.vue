@@ -1,15 +1,13 @@
 <!-- 📄 src/views/review/ReviewPlayView.vue -->
-<!-- 오답 루프: 약점 유형 Top3를 유형별로 순서대로 진행.
-     유형당: 보완1(s1, 하) → [정답: 보완2(mid, 중) | 오답: 해설+챗봇 → 보완2(s2, 하)]
-           → 보완2 결과 무관하게 → 재도전(원래 틀린 문제) → 해설(틀렸을 때만) → 유형 완료
-     CoachingView에서 quiz.setupReviewLoop()로 reviewSubtypes를 채우고 진입해야 한다. -->
+<!-- 틀린 문제 다시 풀기. quiz.reviewItems에 담긴 문제를 차례로 푼다.
+     방금 푼 세션에서 왔으면: 비슷한 문제 1 → 비슷한 문제 2 → 틀렸던 문제
+     오답 노트에서 왔으면:   틀렸던 문제만
+     다시 푼 기록도 서버에 남아 오답 노트에 반영된다. -->
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import { useQuizStore } from '@/stores/quiz'
 import { useToast } from '@/composables/useToast'
-import api, { unwrap } from '@/api'
 import FocusShell from '@/components/common/FocusShell.vue'
 import QuizStem from '@/components/quiz/QuizStem.vue'
 import OptionsBox from '@/components/common/OptionsBox.vue'
@@ -21,33 +19,29 @@ import WdsField from '@/components/common/WdsField.vue'
 import WdsIcon from '@/components/common/WdsIcon.vue'
 import { parseCircledOptions, parseOptionPreamble } from '@/utils/circledOptions'
 import { difficultyTone } from '@/utils/difficulty'
-import { resumeKey } from '@/utils/reviewResume'
 
-const STEP_LABEL = { s1: '보완 1단계', mid: '보완 2단계', s2: '보완 2단계', redo: '재도전' }
+const STEP_LABEL = { s1: '비슷한 문제 1', mid: '비슷한 문제 2', s2: '비슷한 문제 2', redo: '틀렸던 문제' }
 
 const router = useRouter()
 const quiz   = useQuizStore()
-const auth   = useAuthStore()
 const { toast, showToast } = useToast()
 
-if (!quiz.reviewSubtypes.length) router.replace('/quiz/coaching')
+if (!quiz.reviewItems.length) router.replace('/notes')
 
 const loadingProblem = ref(true)
 const submitting     = ref(false)
-const originalWrongMap = ref({})
 
-const currentStepKey = ref('s1')
+const currentStepKey = ref('redo')
 const currentProblem = ref(null)
-const answer          = ref('')
-const selectedLabels  = ref([])
-const revealed         = ref(false)
-const lastResult       = ref(null)
-const showSolution     = ref(false) // 틀리면 힌트부터 보여 주고, 학생이 누르면 정답과 해설을 연다
-const subtypeDone      = ref(false)
+const answer         = ref('')
+const selectedLabels = ref([])
+const revealed       = ref(false)
+const lastResult     = ref(null)
+const showSolution   = ref(false) // 틀리면 힌트부터 보여 주고, 학생이 누르면 정답과 해설을 연다
+const itemDone       = ref(false)
 
-const subtype = computed(() => quiz.reviewSubtypes[quiz.reviewSubtypeIdx])
-const subtypeCount = computed(() => quiz.reviewSubtypes.length)
-const isLastSubtype = computed(() => quiz.reviewSubtypeIdx >= subtypeCount.value - 1)
+const item   = computed(() => quiz.reviewItems[quiz.reviewIdx])
+const isLast = computed(() => quiz.reviewIdx >= quiz.reviewItems.length - 1)
 
 const mcOptions = computed(() =>
   currentProblem.value ? parseCircledOptions(currentProblem.value.question_with_options) : null
@@ -59,126 +53,41 @@ const optionPreamble = computed(() =>
 )
 const isMulti = computed(() => !!currentProblem.value?.is_multi_answer)
 
-// ─── 이어하기 저장 ────────────────────────────────────────────────
-function saveResume() {
-  if (!auth.user?.id) return
-  const nextIdx = quiz.reviewSubtypeIdx + 1
-  if (nextIdx >= quiz.reviewSubtypes.length) {
-    localStorage.removeItem(resumeKey(auth.user.id))
-    return
-  }
-  const payload = {
-    parentSessionId: quiz.parentSessionId,
-    reviewSubtypes:  quiz.reviewSubtypes,
-    resumeFromIdx:   nextIdx,
-  }
-  localStorage.setItem(resumeKey(auth.user.id), JSON.stringify(payload))
-}
-
-function goHomeWithSave() {
-  saveResume()
-  quiz.reset()
-  router.push('/')
-}
-
-onBeforeUnmount(() => {
-  if (quiz.reviewReturnState) return
-  if (!quiz.reviewSubtypes.length) return
-  if (subtypeDone.value && isLastSubtype.value) return
-  if (!auth.user?.id) return  // 로그아웃 중이면 저장 생략
-  const payload = {
-    parentSessionId: quiz.parentSessionId,
-    reviewSubtypes:  quiz.reviewSubtypes,
-    resumeFromIdx:   subtypeDone.value
-      ? quiz.reviewSubtypeIdx + 1
-      : quiz.reviewSubtypeIdx,
-  }
-  localStorage.setItem(resumeKey(auth.user.id), JSON.stringify(payload))
-})
-// ─────────────────────────────────────────────────────────────────
-
-onMounted(async () => {
-  try {
-    const data = unwrap(await api.get(`/quiz/sessions/${quiz.parentSessionId}/wrong-answers`))
-    originalWrongMap.value = Object.fromEntries(
-      (data.wrong_problems || []).map((p) => [p.problem_id, p])
-    )
-  } catch {
-    showToast('원본 오답 정보를 불러오지 못했어요', 'negative', 'circle-exclamation')
-  }
-
-  if (quiz.reviewReturnState) {
-    const { stepKey, problem, result, answer: savedAnswer, showSolution: savedShow } = quiz.reviewReturnState
-    quiz.reviewReturnState = null
-    currentStepKey.value  = stepKey
-    currentProblem.value  = problem
-    answer.value          = savedAnswer
-    loadingProblem.value  = false
-    if (result) {
-      reveal(result)
-      showSolution.value = savedShow
-    }
-    return
-  }
-
-  await startSubtype()
+onMounted(() => {
+  const saved = quiz.reviewReturnState
+  if (!saved) return startItem()
+  // 챗봇에서 돌아왔으면 보던 화면을 되살린다.
+  quiz.reviewReturnState = null
+  currentStepKey.value = saved.stepKey
+  currentProblem.value = saved.problem
+  answer.value         = saved.answer
+  loadingProblem.value = false
+  reveal(saved.result)
+  showSolution.value   = saved.showSolution
 })
 
-async function startSubtype() {
-  subtypeDone.value = false
-  const s = subtype.value
-  if (s?.s1) {
-    await loadStep('s1', s.s1.problem_id)
-  } else {
-    await loadRedoStep()
-  }
+function startItem() {
+  itemDone.value = false
+  if (!item.value) return
+  return item.value.s1 ? loadStep('s1', item.value.s1.problem_id) : loadStep('redo', item.value.problemId)
 }
 
 async function loadStep(stepKey, problemId) {
   currentStepKey.value = stepKey
-  revealed.value   = false
-  lastResult.value = null
-  answer.value     = ''
+  currentProblem.value = null
+  revealed.value       = false
+  lastResult.value     = null
+  answer.value         = ''
   selectedLabels.value = []
   loadingProblem.value = true
   try {
-    const res = await quiz.createAndLoad({
-      problem_ids:       [problemId],
-      parent_session_id: quiz.parentSessionId,
-    })
-    currentProblem.value = res.problems[0] || null
-    if (!currentProblem.value) await loadRedoStep()
+    const [problem] = await quiz.createAndLoad({ problem_ids: [problemId], parent_session_id: item.value.sessionId })
+    currentProblem.value = problem
   } catch {
     showToast('문제를 불러오지 못했어요', 'negative', 'circle-exclamation')
   } finally {
     loadingProblem.value = false
   }
-}
-
-async function loadRedoStep() {
-  currentStepKey.value  = 'redo'
-  revealed.value        = false
-  lastResult.value      = null
-  answer.value          = ''
-  selectedLabels.value  = []
-  loadingProblem.value  = true
-
-  const problemId = subtype.value?.originalProblemId
-  currentProblem.value = (problemId && originalWrongMap.value[problemId]) || null
-
-  if (!currentProblem.value && problemId) {
-    try {
-      const data = unwrap(
-        await api.get(`/quiz/sessions/${quiz.parentSessionId}/redo-problem?problem_id=${encodeURIComponent(problemId)}`)
-      )
-      currentProblem.value = data
-    } catch {
-      // API 조회 실패 → 유형 완료 처리
-    }
-  }
-
-  loadingProblem.value = false
-  if (!currentProblem.value) subtypeDone.value = true
 }
 
 function isSelected(label) {
@@ -220,10 +129,6 @@ async function submitCurrent() {
     showToast('답을 입력해주세요', 'negative', 'circle-exclamation')
     return
   }
-  if (currentStepKey.value === 'redo') {
-    submitRedo()
-    return
-  }
   quiz.setAnswer(currentProblem.value.problem_id, answer.value.trim())
   submitting.value = true
   try {
@@ -232,7 +137,6 @@ async function submitCurrent() {
     reveal({
       isCorrect:    r.is_correct,
       correctLabel: r.grading_answer || r.correct_answer,
-      correctText:  r.correct_answer,
       explanation:  r.explanation,
       hint:         r.hint,
       wrongReason:  r.wrong_reason,
@@ -244,58 +148,24 @@ async function submitCurrent() {
   }
 }
 
-function submitRedo() {
-  const p = currentProblem.value
-  const correctLabel = (p.grading_answer || p.answer || '').trim()
-  let isCorrect
-  if (p.is_multi_answer) {
-    const submitted = new Set(answer.value.split(',').map((s) => s.trim()))
-    const correctSet = new Set(correctLabel.split(',').map((s) => s.trim()))
-    isCorrect = [...submitted].sort().join() === [...correctSet].sort().join()
-  } else {
-    isCorrect = answer.value.trim() === correctLabel
-  }
-  reveal({
-    isCorrect,
-    correctLabel,
-    correctText: p.answer,
-    explanation: p.explanation,
-    hint:        p.hint,
-    wrongReason: p.wrong_reasons?.[answer.value.trim()],
-  })
-}
-
 function advance() {
-  const s = subtype.value
-  const wasCorrect = lastResult.value?.isCorrect
-
-  if (currentStepKey.value === 's1') {
-    if (wasCorrect) {
-      const next = s.mid || s.s2
-      if (next) return loadStep('mid', next.problem_id)
-      return loadRedoStep()
-    } else {
-      const next = s.s2 || s.mid
-      if (next) return loadStep('s2', next.problem_id)
-      return loadRedoStep()
-    }
+  const { s1, mid, s2, problemId } = item.value
+  if (currentStepKey.value === 'redo') {
+    itemDone.value = true
+    return
   }
-
-  if (currentStepKey.value === 'mid' || currentStepKey.value === 's2') {
-    return loadRedoStep()
+  if (currentStepKey.value === 's1' && s1) {
+    // 맞히면 조금 더 어려운 문제, 틀리면 같은 난이도 문제
+    const next = lastResult.value.isCorrect ? mid || s2 : s2 || mid
+    if (next) return loadStep(next === mid ? 'mid' : 's2', next.problem_id)
   }
-
-  subtypeDone.value = true
+  return loadStep('redo', problemId)
 }
 
-function continueToNextSubtype() {
-  if (auth.user?.id) localStorage.removeItem(resumeKey(auth.user.id))
-  if (isLastSubtype.value) {
-    router.push('/review/master')
-  } else {
-    quiz.reviewSubtypeIdx += 1
-    startSubtype()
-  }
+function nextItem() {
+  if (isLast.value) return router.push('/notes')
+  quiz.reviewIdx += 1
+  startItem()
 }
 
 function goChat() {
@@ -307,7 +177,7 @@ function goChat() {
     showSolution: showSolution.value,
   }
   quiz.chatContext = {
-    sessionId: currentStepKey.value === 'redo' ? quiz.parentSessionId : quiz.sessionId,
+    sessionId: quiz.sessionId,
     problem:   currentProblem.value,
     studentAnswer: answer.value,
   }
@@ -316,15 +186,20 @@ function goChat() {
 </script>
 
 <template>
-  <FocusShell title="보완 풀이" :toast="toast" :scroll-key="`${currentStepKey}-${currentProblem?.problem_id}-${revealed}`" @back="router.push('/quiz/coaching')">
+  <FocusShell title="다시 풀기" :toast="toast" :scroll-key="`${currentStepKey}-${currentProblem?.problem_id}-${revealed}`" @back="router.push('/notes')">
     <template #topbar>
-      <span class="count">유형 {{ quiz.reviewSubtypeIdx + 1 }} / {{ subtypeCount }} · {{ STEP_LABEL[currentStepKey] }}</span>
+      <span class="count">{{ quiz.reviewIdx + 1 }} / {{ quiz.reviewItems.length }} · {{ STEP_LABEL[currentStepKey] }}</span>
     </template>
 
-    <div v-if="subtypeDone" class="center-msg">
-      <div class="all-correct-ico">🎉</div>
-      <div class="wds-headline-2" style="font-weight:700">{{ subtype?.problemSubtype }} 보완 학습 완료!</div>
-      <div class="wds-body-2 assistive">{{ isLastSubtype ? '약점 유형을 모두 돌았어요' : '다음 약점 유형으로 넘어가요' }}</div>
+    <div v-if="itemDone" class="center-msg">
+      <WdsIcon
+        :name="lastResult.isCorrect ? 'circle-check' : 'circle-exclamation'" :size="44"
+        :color="lastResult.isCorrect ? 'var(--status-positive)' : 'var(--label-assistive)'"
+      />
+      <div class="wds-headline-2">{{ item.subtype }}</div>
+      <div class="wds-body-2 assistive">
+        {{ lastResult.isCorrect ? '틀렸던 문제를 다시 맞혔어요.' : '아직 어려운 문제예요. 오답 노트에 남겨 둘게요.' }}
+      </div>
     </div>
 
     <div v-else-if="loadingProblem" class="center-msg assistive">문제를 불러오는 중…</div>
@@ -387,7 +262,7 @@ function goChat() {
         </div>
       </template>
 
-      <div v-if="revealed && !lastResult.isCorrect" class="explain-box stack-12">
+      <div v-if="revealed" class="explain-box stack-12">
         <template v-if="showSolution">
           <div class="wds-label-1" style="font-weight:700">해설</div>
           <div class="explain-text wds-body-2"><InlineTex :text="lastResult.explanation" /></div>
@@ -399,33 +274,22 @@ function goChat() {
         </template>
         <div class="chat-btn-row">
           <button v-if="!showSolution" class="chat-btn" @click="showSolution = true">
-            <span class="wds-caption-1" style="color:var(--suql-accent); font-weight:600">정답과 해설 보기</span>
+            <span class="wds-caption-1" style="color:var(--accent); font-weight:600">정답과 해설 보기</span>
           </button>
           <button class="chat-btn" @click="goChat">
-            <WdsIcon name="sparkle" :size="15" color="var(--suql-accent)" />
-            <span class="wds-caption-1" style="color:var(--suql-accent); font-weight:600">AI에게 질문하기</span>
-          </button>
-          <button class="chat-btn" @click="router.push(`/problems/${currentProblem.problem_id}/posts`)">
-            <WdsIcon name="message" :size="15" color="var(--suql-accent)" />
-            <span class="wds-caption-1" style="color:var(--suql-accent); font-weight:600">토론</span>
+            <WdsIcon name="sparkle" :size="15" color="var(--accent)" />
+            <span class="wds-caption-1" style="color:var(--accent); font-weight:600">AI에게 질문하기</span>
           </button>
         </div>
       </div>
     </div>
 
+    <div v-else class="center-msg assistive">문제를 불러오지 못했어요. 뒤로 가서 다시 열어 주세요.</div>
+
     <template #foot>
-      <div v-if="subtypeDone" class="play-foot">
-        <WdsButton
-          v-if="!isLastSubtype"
-          variant="secondary"
-          size="large"
-          @click="goHomeWithSave"
-        >
-          홈으로
-        </WdsButton>
-        <WdsButton variant="primary" size="large" block icon-right="arrow-right" @click="continueToNextSubtype">
-          {{ isLastSubtype ? '결과 보기' : '다음 유형으로' }}
-        </WdsButton>
+      <div v-if="itemDone" class="play-foot">
+        <WdsButton v-if="!isLast" variant="secondary" @click="router.push('/notes')">그만하기</WdsButton>
+        <WdsButton block @click="nextItem">{{ isLast ? '오답 노트로' : '다음' }}</WdsButton>
       </div>
       <div v-else-if="currentProblem" class="play-foot">
         <WdsButton
@@ -437,7 +301,7 @@ function goChat() {
           {{ submitting ? '제출 중…' : '제출하기' }}
         </WdsButton>
         <WdsButton v-else variant="primary" size="large" block icon-right="arrow-right" @click="advance">
-          {{ currentStepKey === 'redo' ? '완료' : '다음' }}
+          다음
         </WdsButton>
       </div>
     </template>
@@ -450,7 +314,6 @@ function goChat() {
   display: flex; flex-direction: column; align-items: center;
   gap: 12px; padding: 80px 0; text-align: center;
 }
-.all-correct-ico { font-size: 48px; }
 .play-body { display: flex; flex-direction: column; gap: 18px; }
 .feedback-banner {
   display: flex; align-items: center; gap: 8px;
@@ -463,7 +326,7 @@ function goChat() {
   font: var(--weight-semibold) 12px/1 var(--font-sans);
   background: var(--fill-normal); color: var(--label-alternative);
 }
-.play-badge--type { background: var(--blue-99); color: var(--suql-accent); }
+.play-badge--type { background: var(--blue-99); color: var(--accent); }
 .play-badge[data-tone='positive']   { background: var(--green-99);  color: var(--status-positive); }
 .play-badge[data-tone='cautionary'] { background: var(--orange-99); color: var(--status-cautionary); }
 .play-badge[data-tone='negative']   { background: var(--red-99);    color: var(--status-negative); }
@@ -490,7 +353,7 @@ function goChat() {
   cursor: pointer; align-self: flex-start;
 }
 .chat-btn:hover { background: var(--blue-95, #e8f0ff); }
-.chat-btn-row { display: flex; gap: 8px; }
+.chat-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .play-foot { display: flex; gap: 10px; }
 
 @media (max-width: 760px) {

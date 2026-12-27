@@ -16,7 +16,7 @@
   /* ── 라벨(텍스트) ── */
   --label-normal: #2b2d36;        /* 본문 기본 */
   --label-alternative: #5c5f6b;   /* 보조 텍스트 */
-  --label-assistive: #9296a1;     /* 약한 텍스트 / 비활성 */
+  --label-assistive: #6f7380;     /* 약한 텍스트 / 비활성 */
 
   /* ── 배경 ── */
   --background-normal-normal: #ffffff;
@@ -36,9 +36,9 @@
   --primary-strong: #2456e6;
 
   /* ── 상태 색 ── */
-  --status-positive: #00c471;     /* 정답 / 성공 */
-  --status-negative: #f5495d;     /* 오답 / 실패 */
-  --status-cautionary: #ff9500;   /* 주의 */
+  --status-positive: #00875a;     /* 정답 / 성공 */
+  --status-negative: #d92d44;     /* 오답 / 실패 */
+  --status-cautionary: #b25e00;   /* 주의 */
 
   /* ── 색상 스케일 (옅은 배경용) ── */
   --blue-99: #f0f4ff;
@@ -59,9 +59,9 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ── 앱 강조색 별칭 (App.vue에서 덮어쓸 수 있음) ── */
-  --suql-accent: var(--primary-normal);
-  --suql-accent-strong: var(--primary-strong);
+  /* ── 강조색 ── */
+  --accent: var(--primary-normal);
+  --accent-strong: var(--primary-strong);
 }
 
 /* ── WDS 타이포그래피 클래스 ──

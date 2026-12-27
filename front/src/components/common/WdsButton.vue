@@ -71,11 +71,11 @@ const emit = defineEmits(['click'])
 
 /* variants */
 .v-primary {
-  background: var(--suql-accent);
+  background: var(--accent);
   color: #fff;
 }
 .v-primary:hover:not(:disabled) {
-  background: var(--suql-accent-strong);
+  background: var(--accent-strong);
 }
 .v-secondary {
   background: var(--fill-normal);

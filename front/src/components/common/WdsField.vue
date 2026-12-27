@@ -53,7 +53,7 @@ const emit = defineEmits(['update:modelValue', 'enter'])
   font-weight: var(--weight-regular);
 }
 .wds-input:focus {
-  box-shadow: inset 0 0 0 1.5px var(--suql-accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   background: var(--background-normal-normal);
 }
 </style>

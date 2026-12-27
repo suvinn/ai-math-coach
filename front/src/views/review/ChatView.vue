@@ -1,5 +1,5 @@
 <!-- 📄 src/views/review/ChatView.vue -->
-<!-- 해설 AI 챗봇 (B5b): ExplainView의 "AI에게 질문하기"에서 진입.
+<!-- 해설 AI 챗봇 (B5b): 다시 풀기 화면의 "AI에게 질문하기"에서 진입.
      quiz.chatContext = { sessionId, problem } 이 설정돼 있어야 한다. -->
 <script setup>
 import { ref, nextTick, onMounted } from 'vue'
@@ -17,7 +17,7 @@ const quiz   = useQuizStore()
 const { toast, showToast } = useToast()
 
 const ctx = quiz.chatContext  // { sessionId, problem, studentAnswer }
-if (!ctx) router.replace('/review/play')
+if (!ctx) router.replace('/notes')
 
 const messages      = ref([])    // [{ who: 'ai'|'user', text: string }]
 const inputText     = ref('')
@@ -32,6 +32,7 @@ const BLOCKED = {
 
 // 첫 AI 인사말
 onMounted(() => {
+  if (!ctx) return
   messages.value.push({
     who: 'ai',
     text: `"${ctx.problem.problem_subtype}" 문제에서 어디가 막혔는지 편하게 물어보세요.`,
@@ -94,8 +95,8 @@ async function scrollBottom() {
           :class="m.who"
         >
           <div v-if="m.who === 'ai'" class="ai-head">
-            <WdsIcon name="sparkle" :size="14" color="var(--suql-accent)" />
-            <span class="wds-caption-2" style="font-weight:700; color:var(--suql-accent)">수학 해설 튜터</span>
+            <WdsIcon name="sparkle" :size="14" color="var(--accent)" />
+            <span class="wds-caption-2" style="font-weight:700; color:var(--accent)">수학 해설 튜터</span>
           </div>
           <div class="chat-bubble">
             <InlineTex :text="m.text" />
@@ -105,8 +106,8 @@ async function scrollBottom() {
         <!-- 입력 중 인디케이터 -->
         <div v-if="sending" class="chat-row ai">
           <div class="ai-head">
-            <WdsIcon name="sparkle" :size="14" color="var(--suql-accent)" />
-            <span class="wds-caption-2" style="font-weight:700; color:var(--suql-accent)">수학 해설 튜터</span>
+            <WdsIcon name="sparkle" :size="14" color="var(--accent)" />
+            <span class="wds-caption-2" style="font-weight:700; color:var(--accent)">수학 해설 튜터</span>
           </div>
           <div class="chat-bubble typing">
             <span /><span /><span />
@@ -164,7 +165,7 @@ async function scrollBottom() {
   word-break: break-word;
 }
 .chat-row.ai   .chat-bubble { background: var(--fill-normal); border-bottom-left-radius: 4px; color: var(--label-normal); }
-.chat-row.user .chat-bubble { background: var(--suql-accent); border-bottom-right-radius: 4px; color: #fff; }
+.chat-row.user .chat-bubble { background: var(--accent); border-bottom-right-radius: 4px; color: #fff; }
 
 /* 입력 중 애니메이션 */
 .typing { display: flex; align-items: center; gap: 4px; padding: 14px 16px; }
@@ -193,11 +194,11 @@ async function scrollBottom() {
   font: var(--weight-medium) 15px/1 var(--font-sans); color: var(--label-normal);
   outline: none;
 }
-.chat-input:focus { box-shadow: inset 0 0 0 1.5px var(--suql-accent); background: var(--background-normal-normal); }
+.chat-input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--background-normal-normal); }
 .chat-input:disabled { opacity: 0.4; cursor: not-allowed; }
 .send-btn {
   width: 48px; height: 48px; border-radius: 13px; border: none; flex: none;
-  background: var(--suql-accent); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  background: var(--accent); cursor: pointer; display: flex; align-items: center; justify-content: center;
   transition: opacity 0.15s;
 }
 .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
