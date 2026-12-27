@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, get_user_model
 from django.db import transaction
+from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.middleware.csrf import get_token
 from rest_framework.views import APIView
@@ -8,10 +9,11 @@ from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework import status
 from .serializers import RegisterSerializer, ProblemPublicSerializer, ProblemWithAnswerSerializer
-from .models import Problem, QuizSession, SessionProblem, SessionResult, WeaknessReport, WeakSubtype, Recommendation, ChatLog
+from .models import Problem, QuizSession, SessionProblem, SessionResult, WeaknessReport, WeakSubtype, Recommendation, ChatLog, Homework
 import random
 from collections import Counter
 from .graph import build_chat_state, chat_graph, coaching_graph
+from .teaching import used_ids
 from .usage import chat_limit, chats_today, track
 
 MAX_QUESTION_CHARS = 500
@@ -97,6 +99,7 @@ class LoginView(APIView):
             'data': {
                 'username': user.username,
                 'name': user.first_name,
+                'is_teacher': user.is_staff,
             }
         })
 
@@ -119,33 +122,9 @@ class MeView(APIView):
             'data': {
                 'username': u.username,
                 'name':     u.first_name,
+                'is_teacher': u.is_staff,
             }
         })
-
-
-class UnitListView(APIView):
-    """단원과 유형별 문제 수, 그중 내가 푼 문제 수"""
-
-    def get(self, request):
-        solved = set(_solved_ids(request.user))
-        units = {}
-        rows = Problem.objects.filter(is_quizable=True).order_by('chapter_major', 'chapter_middle', 'id')
-        for problem_id, major, middle, subtype in rows.values_list(
-                'id', 'chapter_major', 'chapter_middle', 'problem_subtype'):
-            unit = units.setdefault((major, middle), {
-                'chapter_major': major, 'chapter_middle': middle, 'total': 0, 'solved': 0, 'subtypes': {},
-            })
-            kind = unit['subtypes'].setdefault(subtype, {'problem_subtype': subtype, 'total': 0, 'solved': 0})
-            for count in (unit, kind):
-                count['total'] += 1
-                count['solved'] += problem_id in solved
-        data = [{**unit, 'subtypes': list(unit['subtypes'].values())} for unit in units.values()]
-        return Response({'status': 'success', 'data': data})
-
-
-def _solved_ids(user):
-    """한 번이라도 답을 낸 문제"""
-    return SessionResult.objects.filter(session__user=user).values_list('problem_id', flat=True).distinct()
 
 
 class QuizSessionCreateView(APIView):
@@ -176,7 +155,7 @@ class QuizSessionCreateView(APIView):
         if not problems.exists():
             return _error('해당 범위에 문제가 없습니다.')
         # 한 번 푼 문제는 새 문제로 다시 내지 않는다. 틀린 문제는 오답 노트에서 다시 푼다.
-        unsolved = list(problems.exclude(id__in=_solved_ids(request.user)))
+        unsolved = list(problems.exclude(id__in=used_ids(request.user)))
         if not unsolved:
             return _error('이 범위의 문제를 모두 풀었어요.')
         selected = random.sample(unsolved, min(problem_count, len(unsolved)))
@@ -194,7 +173,7 @@ class QuizSessionCreateView(APIView):
             return _error('다시 풀 문제를 찾을 수 없습니다.')
         return self._save(
             request.user, parent.chapter_major, parent.chapter_middle, selected,
-            session_type='review_1' if parent.session_type == 'normal' else 'review_2', parent_session=parent,
+            session_type='review_1' if parent.session_type in ('normal', 'homework') else 'review_2', parent_session=parent,
         )
 
     def _save(self, user, chapter_major, chapter_middle, selected, **fields):
@@ -228,10 +207,43 @@ class QuizSessionProblemsView(APIView):
             session=session
         ).select_related('problem').prefetch_related('problem__assets').order_by('order_index')
         problems = [
-            _serialize_problem(sp.problem, request, extra_fields={'order': sp.order_index})
+            _serialize_problem(sp.problem, request, extra_fields={'order': sp.order_index, 'draft_answer': sp.draft_answer})
             for sp in session_problems
         ]
         return Response({'status': 'success', 'data': {'session_id': session.id, 'status': session.status, 'total': len(problems), 'problems': problems}})
+
+
+class DraftAnswerView(APIView):
+    """숙제를 나눠 풀 수 있게, 제출하기 전에 고른 답을 저장한다."""
+
+    def post(self, request, session_id):
+        answer = str(request.data.get('user_answer') or '').strip()[:200]
+        saved = SessionProblem.objects.filter(
+            session_id=session_id, session__user=request.user, session__homework__isnull=False,
+            session__status='in_progress', problem_id=str(request.data.get('problem_id')),
+        ).update(draft_answer=answer)
+        if not saved:
+            return _error('저장할 숙제 문제를 찾을 수 없습니다.', status.HTTP_404_NOT_FOUND)
+        return Response({'status': 'success', 'data': None})
+
+
+class MyHomeworkView(APIView):
+    """아직 제출하지 않은 숙제"""
+
+    def get(self, request):
+        rows = Homework.objects.filter(
+            session__user=request.user, session__status='in_progress').order_by('due_date', 'id')
+        data = []
+        for homework in rows:
+            answers = list(SessionProblem.objects.filter(
+                session_id=homework.session_id).values_list('draft_answer', flat=True))
+            data.append({
+                'session_id': homework.session_id,
+                'due_date':   homework.due_date,
+                'total':      len(answers),
+                'answered':   sum(bool(a) for a in answers),
+            })
+        return Response({'status': 'success', 'data': data})
 
 
 class QuizSessionSubmitView(APIView):
@@ -284,6 +296,7 @@ class QuizSessionSubmitView(APIView):
                 'difficulty':      problem.difficulty,
             })
         session.status = 'completed'
+        session.completed_at = timezone.now()
         session.score  = score
         session.save()
         return Response({'status': 'success', 'data': {'session_id': session.id, 'score': score, 'total': len(results), 'accuracy': round(score / len(results), 2) if results else 0, 'results': results}})
@@ -316,7 +329,7 @@ class WrongNoteView(APIView):
     def get(self, request):
         notes = {}
         results = SessionResult.objects.filter(session__user=request.user).order_by('id')
-        for r in results.values('problem_id', 'session_id', 'is_correct', 'session__created_at',
+        for r in results.values('problem_id', 'session_id', 'is_correct', 'session__created_at', 'session__completed_at',
                                 'problem__chapter_middle', 'problem__problem_subtype', 'problem__difficulty'):
             note = notes.get(r['problem_id'])
             if note is None:
@@ -332,7 +345,7 @@ class WrongNoteView(APIView):
                 }
             if not r['is_correct']:
                 note['wrong_count'] += 1
-                note['wrong_at'] = r['session__created_at']
+                note['wrong_at'] = r['session__completed_at'] or r['session__created_at']
             note['solved'] = r['is_correct']
         data = sorted(notes.values(), key=lambda n: n['wrong_at'], reverse=True)
         return Response({'status': 'success', 'data': data})
@@ -364,7 +377,7 @@ class QuizSessionRecommendationsView(APIView):
             report = WeaknessReport.objects.create(session=session, all_correct=not wrong_results)
             if wrong_results:
                 state = coaching_graph.invoke({
-                    'solved_ids':     list(_solved_ids(request.user)),
+                    'solved_ids':     list(used_ids(request.user)),
                     'wrong_problems': [
                         {
                             'problem_id':       r.problem.id,

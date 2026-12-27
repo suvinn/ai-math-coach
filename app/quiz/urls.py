@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import teacher_views as teacher, views
 
 urlpatterns = [
     # 인증
@@ -9,9 +9,6 @@ urlpatterns = [
     path('auth/logout',   views.LogoutView.as_view()),
     path('auth/me',       views.MeView.as_view()),
 
-    # 단원별 문제 수와 푼 문제 수
-    path('units', views.UnitListView.as_view()),
-
     # 퀴즈 세션
     path('quiz/sessions', views.QuizSessionCreateView.as_view()),
     path('quiz/sessions/<int:session_id>/problems', views.QuizSessionProblemsView.as_view()),
@@ -19,5 +16,19 @@ urlpatterns = [
     path('quiz/sessions/<int:session_id>/wrong-answers', views.QuizSessionWrongAnswersView.as_view()),
     path('quiz/sessions/<int:session_id>/recommendations', views.QuizSessionRecommendationsView.as_view()),
     path('quiz/sessions/<int:session_id>/chat',            views.QuizSessionChatView.as_view()),
+    path('quiz/sessions/<int:session_id>/draft',           views.DraftAnswerView.as_view()),
     path('users/me/wrong-notes', views.WrongNoteView.as_view()),
+    path('users/me/homework',    views.MyHomeworkView.as_view()),
+
+    # 선생님
+    path('teacher/students',                           teacher.StudentListView.as_view()),
+    path('teacher/students/<int:student_id>',          teacher.StudentDetailView.as_view()),
+    path('teacher/students/<int:student_id>/candidates', teacher.CandidateView.as_view()),
+    path('teacher/results/<int:result_id>',            teacher.MistakeTypeView.as_view()),
+    path('teacher/students/<int:student_id>/homework', teacher.HomeworkCreateView.as_view()),
+    path('teacher/students/<int:student_id>/goals',    teacher.GoalCreateView.as_view()),
+    path('teacher/students/<int:student_id>/reports',  teacher.ReportCreateView.as_view()),
+    path('teacher/homework/<int:homework_id>',         teacher.HomeworkDetailView.as_view()),
+    path('teacher/goals/<int:goal_id>',                teacher.GoalDetailView.as_view()),
+    path('teacher/reports/<int:report_id>',            teacher.ReportDetailView.as_view()),
 ]

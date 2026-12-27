@@ -3,17 +3,19 @@ from io import StringIO
 from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlencode
 
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from .graph import analyze_node, reveals_answer, similar_problem_ids
 from .models import (
-    ApiUsage, ChatLog, Problem, ProblemEmbedding, QuizSession, SessionProblem, SessionResult, User,
+    ApiUsage, ChatLog, Homework, Problem, ProblemEmbedding, QuizSession, SessionProblem, SessionResult, User,
 )
 from .problem_text import build_problem_text
 from .usage import cost, start_of_today
@@ -150,6 +152,10 @@ class SimilarProblemTests(TestCase):
         self.assertEqual(self.pick(10, exclude=('W', 'A', 'C')), ['B', 'D'])
         self.assertEqual(self.pick(10, exclude=('W', 'A', 'B', 'C', 'D')), [])
 
+    def test_이름이_같아도_다른_단원의_유형에서는_고르지_않는다(self):
+        _create_problem('Z', chapter_middle='연립일차방정식')
+        self.assertNotIn('Z', self.pick(10))
+
     @skipUnless(connection.vendor == 'postgresql', '벡터 거리는 Postgres에서만 잰다')
     def test_난이도가_같으면_비슷한_문제가_먼저_온다(self):
         _embed(self.wrong, 1.0)
@@ -210,13 +216,6 @@ class QuizFlowTests(QuizApiTestCase):
         self.assertEqual(self.create(problem_ids=['P1'], parent_session_id=self.session.id).status_code, 404)
         self.assertEqual(self.client.get('/api/v1/users/me/wrong-notes').data['data'], [])
 
-    def test_단원마다_푼_문제_수를_센다(self):
-        _create_problem('A', problem_subtype='다른 유형')
-        _create_problem('숨긴 문제', is_quizable=False)
-        unit, = self.client.get('/api/v1/units').data['data']
-        self.assertEqual((unit['total'], unit['solved']), (2, 1))
-        self.assertEqual([(s['total'], s['solved']) for s in unit['subtypes']], [(1, 0), (1, 1)])
-
     def test_다시_풀어_맞히면_오답_노트에_표시한다(self):
         def note():
             row, = self.client.get('/api/v1/users/me/wrong-notes').data['data']
@@ -229,6 +228,228 @@ class QuizFlowTests(QuizApiTestCase):
             self.assertEqual(again['session_type'], 'review_1')
             self.assertEqual(self.submit(again['session_id'], 'P1', answer).status_code, 200)
             self.assertEqual(note(), expected)
+
+
+class TeachingTests(TestCase):
+    """숙제 → 보충 → 확인 → 보고서"""
+
+    def setUp(self):
+        self.student = User.objects.create_user('student', first_name='별명')
+        self.api = APIClient()
+        self.api.force_authenticate(self.student)
+        self.teacher = APIClient()
+        self.teacher.force_authenticate(User.objects.create_user('teacher', is_staff=True))
+        for subtype in ('A', 'B'):
+            for i, difficulty in enumerate('하하하하중중중중상상'):
+                _create_problem(f'{subtype}{i}', problem_subtype=subtype, difficulty=difficulty,
+                                question_text=f'{subtype}{i} 문제',
+                                wrong_reasons={'②': f'{subtype} 실수'})
+        self.today = timezone.localdate()
+
+    def call(self, client, method, path, body=None, code=200):
+        response = getattr(client, method)(f'/api/v1/{path}', body, format='json')
+        self.assertEqual(response.status_code, code, response.data)
+        return response.data.get('data')
+
+    def assign(self, code=201, **body):
+        data = self.call(self.teacher, 'post', f'teacher/students/{self.student.id}/homework',
+                         {'due_date': str(self.today + timedelta(days=3)), **body}, code)
+        return data and Homework.objects.get(id=data['id']).session
+
+    def progress(self, count, subtypes=()):
+        return {'chapter_major': '부등식', 'chapter_middle': '일차부등식', 'subtypes': list(subtypes), 'count': count}
+
+    def solve(self, session, wrong=(), days_ago=0):
+        answers = [{'problem_id': p, 'user_answer': '②' if i in wrong else '①'} for i, p in enumerate(self.ids(session))]
+        self.call(self.api, 'post', f'quiz/sessions/{session.id}/submit', {'answers': answers})
+        QuizSession.objects.filter(id=session.id).update(completed_at=timezone.now() - timedelta(days=days_ago))
+
+    def ids(self, session):
+        return list(session.session_problems.order_by('order_index').values_list('problem_id', flat=True))
+
+    def detail(self):
+        return self.call(self.teacher, 'get', f'teacher/students/{self.student.id}')
+
+    def suggested(self):
+        return [(r['problem_subtype'], r['purpose'], r['ready'], r['count']) for r in self.detail()['suggestions']]
+
+    def candidates(self, purpose, subtype='A'):
+        query = urlencode({'chapter_middle': '일차부등식', 'problem_subtype': subtype, 'purpose': purpose})
+        return [c['id'] for c in self.call(self.teacher, 'get', f'teacher/students/{self.student.id}/candidates?{query}')]
+
+    def assign_extra(self, purpose, count):
+        """권하는 순서대로 count개를 골라 숙제로 낸다."""
+        return self.assign(extras=[{'purpose': purpose, 'problem_ids': self.candidates(purpose)[:count]}])
+
+    def mark(self, session, cause):
+        for result in session.results.filter(is_correct=False):
+            self.call(self.teacher, 'patch', f'teacher/results/{result.id}', {'mistake_type': cause})
+
+    def test_진도_문제는_유형과_난이도를_섞고_다시_내지_않는다(self):
+        first = self.assign(progress=self.progress(4))
+        self.assertEqual(self.ids(first), ['A0', 'A4', 'B0', 'B4'])   # 유형마다 하 → 중
+        self.assertEqual(self.ids(self.assign(progress=self.progress(2, ['B']))), ['B1', 'B5'])
+        self.assign(progress=self.progress(16))
+        self.assign(400, progress=self.progress(1))
+
+    def test_유형마다_낸_문제와_상태를_센다(self):
+        _create_problem('숨긴 문제', problem_subtype='A', is_quizable=False)
+        self.solve(self.assign(progress=self.progress(2, ['A'])), wrong=[0])
+        self.assign(progress=self.progress(3, ['A']))
+        unit, = self.detail()['units']
+        self.assertEqual([tuple(s.values()) for s in unit['subtypes']],
+                         [('A', 10, 5, 2, 1, 'support'), ('B', 10, 0, 0, 0, 'ok')])
+
+    def test_나눠_푼_답을_저장하고_제출하면_목록에서_빠진다(self):
+        session = self.assign(progress=self.progress(2))
+        self.call(self.api, 'post', f'quiz/sessions/{session.id}/draft', {'problem_id': 'A0', 'user_answer': '③'})
+        row, = self.call(self.api, 'get', 'users/me/homework')
+        self.assertEqual((row['total'], row['answered']), (2, 1))
+        problems = self.call(self.api, 'get', f'quiz/sessions/{session.id}/problems')['problems']
+        self.assertEqual([p['draft_answer'] for p in problems], ['③', None])
+        self.solve(session)
+        self.assertEqual(self.call(self.api, 'get', 'users/me/homework'), [])
+        self.call(self.api, 'post', f'quiz/sessions/{session.id}/draft', {'problem_id': 'A0', 'user_answer': '①'}, 404)
+
+    def test_개념을_몰랐으면_3문제를_풀고_다음_주에_확인한다(self):
+        first = self.assign(progress=self.progress(2, ['A']))
+        self.solve(first, wrong=[0], days_ago=15)
+        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])   # 이유를 적기 전에도 개념으로 본다
+        self.mark(first, 'concept')
+        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])
+
+        support = self.assign_extra('support', 3)
+        self.assertEqual(self.suggested(), [])   # 이미 숙제로 나갔다
+        self.solve(support, wrong=[1], days_ago=2)
+        self.assertEqual(self.suggested(), [('A', 'check', False, 2)])   # 아직 이르다
+        QuizSession.objects.filter(id=support.id).update(completed_at=timezone.now() - timedelta(days=7))
+        self.assertEqual(self.suggested(), [('A', 'check', True, 2)])
+
+        # 앞 문제를 틀리고 뒤 문제를 맞혀도 다시 보충한다.
+        self.solve(self.assign_extra('check', 2), wrong=[0])
+        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])
+
+    def test_보충에서_2개를_틀리면_확인하지_않고_다시_보충한다(self):
+        self.solve(self.assign(progress=self.progress(1, ['A'])), wrong=[0])
+        self.solve(self.assign_extra('support', 3), wrong=[0, 2])
+        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])
+
+    def test_실수였으면_2문제를_맞히면_끝난다(self):
+        first = self.assign(progress=self.progress(1, ['A']))
+        self.solve(first, wrong=[0])
+        for cause in ('calc', 'misread'):
+            self.mark(first, cause)
+            self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
+        again = self.assign_extra('support', 2)
+        self.solve(again, wrong=[1])
+        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])   # 새로 틀린 이유는 아직 모른다
+        self.mark(again, 'calc')
+        self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
+        self.solve(self.assign_extra('support', 2))
+        self.assertEqual(self.suggested(), [])
+        # 끝난 뒤에 또 틀리면 그때부터 새로 센다.
+        self.solve(self.assign(progress=self.progress(1, ['A'])), wrong=[0])
+        row, = self.detail()['suggestions']
+        self.assertEqual((row['wrong'], row['total'], row['unchecked']), (1, 1, 1))
+
+    def test_다시_푼_문제는_세지_않는다(self):
+        first = self.assign(progress=self.progress(2, ['A']))
+        self.solve(first, wrong=[0, 1])
+        again = self.call(self.api, 'post', 'quiz/sessions', {
+            'problem_ids': ['A0'], 'parent_session_id': first.id}, 201)
+        self.solve(QuizSession.objects.get(id=again['session_id']), wrong=[0])
+        row, = self.detail()['suggestions']
+        self.assertEqual((row['wrong'], row['total'], [m['reason'] for m in row['mistakes']]), (2, 2, ['A 실수'] * 2))
+
+    def test_선생님이_고른_문제만_나간다(self):
+        self.solve(self.assign(progress=self.progress(1, ['A'])), wrong=[0])
+        ids = self.candidates('support')
+        self.assertEqual(sorted(ids), [f'A{i}' for i in range(1, 10)])   # 새 문제를 모두 보여 준다
+        self.assertEqual(self.candidates('support', 'B'), [])            # 푼 적 없는 유형
+        session = self.assign(progress=self.progress(2), extras=[{'purpose': 'support', 'problem_ids': [ids[4], ids[1]]}])
+        rows = session.session_problems.order_by('order_index').values_list('problem_id', 'purpose')
+        self.assertEqual(list(rows)[2:], [(ids[4], 'support'), (ids[1], 'support')])
+        self.assertNotIn(ids[4], self.candidates('support'))
+        count = QuizSession.objects.count()
+        for bad in ([ids[4]], ['A0'], ['없는 문제'], [ids[2], ids[2]], []):   # 낸 문제, 푼 문제, 없는 문제, 두 번, 빈 목록
+            self.assign(400, extras=[{'purpose': 'support', 'problem_ids': bad}])
+        self.assertEqual(QuizSession.objects.count(), count)
+
+    def test_틀린_이유는_틀린_문제에만_적는다(self):
+        session = self.assign(progress=self.progress(2, ['A']))
+        self.solve(session, wrong=[0])
+        wrong, right = session.results.get(is_correct=False), session.results.get(is_correct=True)
+        self.call(self.teacher, 'patch', f'teacher/results/{wrong.id}', {'mistake_type': 'calc'})
+        self.call(self.teacher, 'patch', f'teacher/results/{wrong.id}', {'mistake_type': '모름'}, 400)
+        self.call(self.teacher, 'patch', f'teacher/results/{right.id}', {'mistake_type': 'calc'}, 404)
+        self.call(self.api, 'patch', f'teacher/results/{wrong.id}', {'mistake_type': ''}, 403)
+        rows = self.call(self.teacher, 'get', f'teacher/homework/{session.homework.id}')['problems']
+        self.assertEqual([r['mistake_type'] for r in rows], ['calc', ''])
+        self.call(self.teacher, 'patch', f'teacher/results/{wrong.id}', {'mistake_type': ''})
+        self.assertEqual(self.detail()['suggestions'][0]['unchecked'], 1)
+
+    def test_보고서는_기간_안의_기록만_쓴다(self):
+        first = self.assign(progress=self.progress(4, ['A']))
+        self.solve(first, wrong=[0, 1], days_ago=10)
+        self.mark(first, 'concept')
+        self.solve(self.assign_extra('support', 3), wrong=[2], days_ago=5)
+        self.solve(self.assign_extra('check', 2), days_ago=0)
+        path = f'teacher/students/{self.student.id}'
+        goal = self.call(self.teacher, 'post', f'{path}/goals', {
+            'chapter_major': '부등식', 'chapter_middle': '일차부등식', 'due_date': str(self.today)}, 201)
+        self.call(self.teacher, 'patch', f"teacher/goals/{goal['id']}", {'finished': True})
+
+        now, before = self.report(13, 0), self.report(13, 1)
+        self.assertEqual((now['units'][0]['total'], now['units'][0]['correct']), (4, 2))
+        self.assertEqual((now['goal_total'], now['goal_done'], now['finished']), (1, 1, ['일차부등식']))
+        weak, = now['weak']
+        self.assertEqual((weak['wrong'], weak['total'], weak['state'], [m['reason'] for m in weak['mistakes']]),
+                         (2, 4, 'done', ['A 실수']))
+        self.assertEqual((weak['causes'], weak['extra_total'], weak['extra_correct']), ({'concept': 2}, 5, 4))
+        self.assertEqual((before['weak'][0]['state'], before['weak'][0]['extra_total']), ('check', 3))
+        self.assertEqual((before['finished'], self.report(0, 0)['units']), ([], []))
+        self.call(self.teacher, 'post', f'{path}/reports', {
+            'start_date': str(self.today), 'end_date': str(self.today - timedelta(days=1))}, 400)
+
+    def report(self, start, end):
+        made = self.call(self.teacher, 'post', f'teacher/students/{self.student.id}/reports', {
+            'start_date': str(self.today - timedelta(days=start)), 'end_date': str(self.today - timedelta(days=end))}, 201)
+        return self.call(self.teacher, 'get', f"teacher/reports/{made['id']}")
+
+    def test_보고서_뒷장에는_앞으로_풀_보충_문제만_싣는다(self):
+        self.solve(self.assign(progress=self.progress(1, ['A'])), wrong=[0])
+        self.assertEqual(self.report(13, 0)['sheet'], [])
+        ids = self.candidates('support')[:2]
+        session = self.assign(progress=self.progress(2, ['B']), extras=[{'purpose': 'support', 'problem_ids': ids}])
+        texts = [Problem.objects.get(id=i).question_text for i in ids]
+        self.assertEqual([p['question_text'] for p in self.report(13, 0)['sheet']], texts)
+        self.assertNotIn('answer', self.report(13, 0)['sheet'][0])
+        self.solve(session)   # 제출한 뒤에 다시 열어도 그대로다
+        self.assertEqual([p['question_text'] for p in self.report(13, 0)['sheet']], texts)
+        Homework.objects.filter(session=session).update(due_date=self.today)
+        self.assertEqual(self.report(13, 0)['sheet'], [])
+
+    def test_제출한_숙제는_결과가_보이고_지울_수_없다(self):
+        session = self.assign(progress=self.progress(2, ['A']))
+        path = f'teacher/homework/{session.homework.id}'
+        self.solve(session, wrong=[1])
+        rows = self.call(self.teacher, 'get', path)['problems']
+        self.assertEqual([(r['is_correct'], r['mistake']) for r in rows], [(True, ''), (False, 'A 실수')])
+        self.call(self.teacher, 'delete', path, code=400)
+        waiting = self.assign(progress=self.progress(2, ['A']))
+        self.call(self.teacher, 'delete', f'teacher/homework/{waiting.homework.id}')
+        self.assertFalse(QuizSession.objects.filter(id=waiting.id).exists())
+
+    def test_학생은_선생님_화면을_볼_수_없다(self):
+        session = self.assign(progress=self.progress(1))
+        for path in ('students', f'students/{self.student.id}', f'students/{self.student.id}/candidates', f'homework/{session.homework.id}', 'reports/1'):
+            self.call(self.api, 'get', f'teacher/{path}', code=403)
+        self.call(self.api, 'delete', f'teacher/homework/{session.homework.id}', code=403)
+        self.call(self.api, 'post', f'teacher/students/{self.student.id}/homework', {}, 403)
+        other = APIClient()
+        other.force_authenticate(User.objects.create_user('other'))
+        self.call(other, 'post', f'quiz/sessions/{session.id}/draft', {'problem_id': 'A0', 'user_answer': '①'}, 404)
+        self.call(other, 'get', f'quiz/sessions/{session.id}/problems', code=403)
 
 
 PASS  = '{"block": false, "reason": null}'

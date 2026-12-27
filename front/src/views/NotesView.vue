@@ -41,7 +41,7 @@ const sections = computed(() => [
 
 function open(group) {
   quiz.startReview(group.notes.map((n) => ({
-    subtype: n.problem_subtype, problemId: n.problem_id, sessionId: n.session_id, s1: null, mid: null, s2: null,
+    subtype: n.problem_subtype, problemId: n.problem_id, sessionId: n.session_id,
   })))
   router.push('/review/play')
 }

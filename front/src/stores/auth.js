@@ -4,7 +4,7 @@ import { ref, computed } from 'vue'
 import api, { unwrap } from '@/api'
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref(null)      // { username, name }
+  const user = ref(null)      // { username, name, is_teacher }
   const checked = ref(false)  // 최초 /auth/me 확인 완료 여부
 
   const isLoggedIn = computed(() => !!user.value)

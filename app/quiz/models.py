@@ -109,6 +109,7 @@ class QuizSession(models.Model):
         ('diagnosis', '빠른 진단'),   # ← 신규: 회원가입 직후 자동 생성
         ('review_1',  '1차 오답 보완'),
         ('review_2',  '2차 오답 보완'),
+        ('homework',  '숙제'),
     ]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
@@ -119,6 +120,7 @@ class QuizSession(models.Model):
     status         = models.CharField(max_length=20, choices=STATUS_CHOICES, default='in_progress')
     score          = models.IntegerField(null=True, blank=True)
     created_at     = models.DateTimeField(auto_now_add=True)
+    completed_at   = models.DateTimeField(null=True, blank=True)
     session_type   = models.CharField(
         max_length=20,
         choices=SESSION_TYPE_CHOICES,
@@ -140,10 +142,52 @@ class SessionProblem(models.Model):
     session  = models.ForeignKey(QuizSession, on_delete=models.CASCADE, related_name='session_problems')
     problem  = models.ForeignKey(Problem, on_delete=models.PROTECT)
     order_index = models.IntegerField()
+    # 숙제에만 쓴다. 왜 낸 문제인지와, 아직 제출하지 않은 답
+    purpose      = models.CharField(max_length=10, null=True, blank=True, choices=[
+        ('progress', '진도'), ('support', '보충'), ('check', '확인'),
+    ])
+    draft_answer = models.CharField(max_length=200, null=True, blank=True)
 
     class Meta:
         db_table = 'session_problem'
         unique_together = ('session', 'order_index')
+
+
+class Homework(models.Model):
+    """선생님이 낸 숙제. 문제와 답은 세션에 있다."""
+    session  = models.OneToOneField(QuizSession, on_delete=models.CASCADE, related_name='homework')
+    due_date = models.DateField()
+
+    class Meta:
+        db_table = 'homework'
+
+
+class UnitGoal(models.Model):
+    """진도 목표: 이 단원을 언제까지 마칠지"""
+    student        = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='unit_goals')
+    chapter_major  = models.CharField(max_length=50)
+    chapter_middle = models.CharField(max_length=50)
+    due_date       = models.DateField()
+    finished_on    = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'unit_goal'
+        ordering = ['due_date', 'id']
+        unique_together = ('student', 'chapter_major', 'chapter_middle')
+
+
+class StudyReport(models.Model):
+    """학생과 학부모에게 주는 보고서. 숫자는 볼 때 기록으로 계산하고, 선생님이 쓴 글만 저장한다."""
+    student    = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='study_reports')
+    start_date = models.DateField()
+    end_date   = models.DateField()
+    comment    = models.TextField(blank=True, default='')
+    next_plan  = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'study_report'
+        ordering = ['-end_date', '-id']
 
 
 class SessionResult(models.Model):
@@ -152,6 +196,10 @@ class SessionResult(models.Model):
     problem        = models.ForeignKey(Problem, on_delete=models.PROTECT)
     student_answer = models.CharField(max_length=200)
     is_correct     = models.BooleanField()
+    # 선생님이 수업에서 물어보고 적는 틀린 이유. 비어 있으면 아직 확인하지 않은 것
+    mistake_type   = models.CharField(max_length=10, blank=True, default='', choices=[
+        ('concept', '개념을 모름'), ('calc', '계산 실수'), ('misread', '문제를 잘못 읽음'),
+    ])
 
     class Meta:
         db_table = 'session_result'

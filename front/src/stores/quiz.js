@@ -8,10 +8,9 @@ export const useQuizStore = defineStore('quiz', () => {
   const problems     = ref([])     // [{ order, problem_id, ... }]
   const answers      = ref({})     // { [problem_id]: user_answer }
   const submitResult = ref(null)   // submit 응답 data
+  const isHomework   = ref(false)  // 숙제는 답을 고를 때마다 서버에 저장한다
 
-  // 다시 풀기: [{ subtype, problemId, sessionId, s1, mid, s2 }]
-  // problemId는 틀렸던 문제, sessionId는 그 문제를 틀린 세션.
-  // s1/mid/s2는 먼저 풀어 볼 비슷한 문제 { problem_id, difficulty } | null
+  // 다시 풀기: [{ subtype, problemId, sessionId }]. sessionId는 그 문제를 틀린 세션이다.
   const reviewItems = ref([])
   const reviewIdx   = ref(0)
 
@@ -24,31 +23,37 @@ export const useQuizStore = defineStore('quiz', () => {
     reviewReturnState.value = null
   }
 
-  /** 방금 푼 세션에서 많이 틀린 유형 3개: 비슷한 문제를 풀고 틀렸던 문제로 돌아온다. */
-  async function startReviewFromSession() {
-    const from = sessionId.value
-    const report = unwrap(await api.get(`/quiz/sessions/${from}/recommendations`))
-    startReview(report.weak_subtypes.map((weak) => {
-      const similar = report.recommendations.filter((r) => r.rank === weak.rank)
-      const s1  = similar[0] || null
-      const mid = similar.slice(1).find((r) => r.difficulty === '중') || null
-      const s2  = similar.find((r) => r !== s1 && r !== mid) || null
-      return { subtype: weak.problem_subtype, problemId: weak.original_problem_id, sessionId: from, s1, mid, s2 }
-    }))
+  /** 방금 낸 숙제에서 틀린 문제를 다시 푼다. 비슷한 새 문제는 선생님이 보충으로 낸다. */
+  function startReviewFromResult() {
+    startReview(submitResult.value.results.filter((r) => !r.is_correct).map((r) => (
+      { subtype: r.problem_subtype, problemId: r.problem_id, sessionId: sessionId.value }
+    )))
   }
 
   async function createAndLoad(payload) {
-    const created = unwrap(await api.post('/quiz/sessions', payload))
-    const loaded  = unwrap(await api.get(`/quiz/sessions/${created.session_id}/problems`))
-    sessionId.value    = created.session_id
+    return load(unwrap(await api.post('/quiz/sessions', payload)).session_id)
+  }
+
+  /** 전에 풀다 만 숙제면 그때 고른 답을 그대로 불러온다. */
+  async function load(id, { homework = false } = {}) {
+    const loaded = unwrap(await api.get(`/quiz/sessions/${id}/problems`))
+    sessionId.value    = id
     problems.value     = loaded.problems || []
-    answers.value      = {}
+    answers.value      = Object.fromEntries(
+      problems.value.filter((p) => p.draft_answer).map((p) => [p.problem_id, p.draft_answer])
+    )
     submitResult.value = null
+    isHomework.value   = homework
     return problems.value
   }
 
   function setAnswer(problemId, userAnswer) {
+    if (answers.value[problemId] === userAnswer) return
     answers.value = { ...answers.value, [problemId]: userAnswer }
+    if (isHomework.value) {
+      // 저장하지 못해도 답은 화면에 남아 있고, 제출할 때 모두 보낸다.
+      api.post(`/quiz/sessions/${sessionId.value}/draft`, { problem_id: problemId, user_answer: userAnswer }).catch(() => {})
+    }
   }
 
   async function submit() {
@@ -66,14 +71,15 @@ export const useQuizStore = defineStore('quiz', () => {
     problems.value     = []
     answers.value      = {}
     submitResult.value = null
+    isHomework.value   = false
     chatContext.value  = null
     startReview([])
   }
 
   return {
-    sessionId, problems, answers, submitResult,
-    reviewItems, reviewIdx, startReview, startReviewFromSession,
+    sessionId, problems, answers, submitResult, isHomework,
+    reviewItems, reviewIdx, startReview, startReviewFromResult,
     chatContext, reviewReturnState,
-    createAndLoad, setAnswer, submit, reset,
+    createAndLoad, load, setAnswer, submit, reset,
   }
 })

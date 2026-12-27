@@ -7,10 +7,13 @@ import Toast from './Toast.vue'
 import WdsIcon from './WdsIcon.vue'
 
 // 학생이 돌아다니는 화면의 틀. 탭은 휴대폰에서는 아래에, 넓은 화면에서는 위에 놓인다.
-defineProps({ toast: { type: Object, default: null } })
+defineProps({
+  toast: { type: Object, default: null },
+  tabs:  { type: Boolean, default: true },   // 선생님 화면에는 탭이 없다
+})
 
 const TABS = [
-  { to: '/',      label: '문제 풀기', icon: 'write' },
+  { to: '/',      label: '숙제',      icon: 'write' },
   { to: '/notes', label: '오답 노트', icon: 'document' },
 ]
 
@@ -32,7 +35,7 @@ async function logout() {
       <button class="app-logout" @click="logout">로그아웃</button>
     </header>
 
-    <nav class="app-tabs" aria-label="메뉴">
+    <nav v-if="tabs" class="app-tabs" aria-label="메뉴">
       <router-link v-for="t in TABS" :key="t.to" :to="t.to" class="app-tab" exact-active-class="on">
         <WdsIcon :name="t.icon" :size="22" />
         {{ t.label }}

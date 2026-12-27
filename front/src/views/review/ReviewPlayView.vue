@@ -1,7 +1,5 @@
 <!-- 📄 src/views/review/ReviewPlayView.vue -->
 <!-- 틀린 문제 다시 풀기. quiz.reviewItems에 담긴 문제를 차례로 푼다.
-     방금 푼 세션에서 왔으면: 비슷한 문제 1 → 비슷한 문제 2 → 틀렸던 문제
-     오답 노트에서 왔으면:   틀렸던 문제만
      다시 푼 기록도 서버에 남아 오답 노트에 반영된다. -->
 <script setup>
 import { ref, computed, onMounted } from 'vue'
@@ -20,8 +18,6 @@ import WdsIcon from '@/components/common/WdsIcon.vue'
 import { parseCircledOptions, parseOptionPreamble } from '@/utils/circledOptions'
 import { difficultyTone } from '@/utils/difficulty'
 
-const STEP_LABEL = { s1: '비슷한 문제 1', mid: '비슷한 문제 2', s2: '비슷한 문제 2', redo: '틀렸던 문제' }
-
 const router = useRouter()
 const quiz   = useQuizStore()
 const { toast, showToast } = useToast()
@@ -31,7 +27,6 @@ if (!quiz.reviewItems.length) router.replace('/notes')
 const loadingProblem = ref(true)
 const submitting     = ref(false)
 
-const currentStepKey = ref('redo')
 const currentProblem = ref(null)
 const answer         = ref('')
 const selectedLabels = ref([])
@@ -58,7 +53,6 @@ onMounted(() => {
   if (!saved) return startItem()
   // 챗봇에서 돌아왔으면 보던 화면을 되살린다.
   quiz.reviewReturnState = null
-  currentStepKey.value = saved.stepKey
   currentProblem.value = saved.problem
   answer.value         = saved.answer
   loadingProblem.value = false
@@ -66,14 +60,9 @@ onMounted(() => {
   showSolution.value   = saved.showSolution
 })
 
-function startItem() {
+async function startItem() {
   itemDone.value = false
   if (!item.value) return
-  return item.value.s1 ? loadStep('s1', item.value.s1.problem_id) : loadStep('redo', item.value.problemId)
-}
-
-async function loadStep(stepKey, problemId) {
-  currentStepKey.value = stepKey
   currentProblem.value = null
   revealed.value       = false
   lastResult.value     = null
@@ -81,7 +70,7 @@ async function loadStep(stepKey, problemId) {
   selectedLabels.value = []
   loadingProblem.value = true
   try {
-    const [problem] = await quiz.createAndLoad({ problem_ids: [problemId], parent_session_id: item.value.sessionId })
+    const [problem] = await quiz.createAndLoad({ problem_ids: [item.value.problemId], parent_session_id: item.value.sessionId })
     currentProblem.value = problem
   } catch {
     showToast('문제를 불러오지 못했어요', 'negative', 'circle-exclamation')
@@ -148,20 +137,6 @@ async function submitCurrent() {
   }
 }
 
-function advance() {
-  const { s1, mid, s2, problemId } = item.value
-  if (currentStepKey.value === 'redo') {
-    itemDone.value = true
-    return
-  }
-  if (currentStepKey.value === 's1' && s1) {
-    // 맞히면 조금 더 어려운 문제, 틀리면 같은 난이도 문제
-    const next = lastResult.value.isCorrect ? mid || s2 : s2 || mid
-    if (next) return loadStep(next === mid ? 'mid' : 's2', next.problem_id)
-  }
-  return loadStep('redo', problemId)
-}
-
 function nextItem() {
   if (isLast.value) return router.push('/notes')
   quiz.reviewIdx += 1
@@ -170,7 +145,6 @@ function nextItem() {
 
 function goChat() {
   quiz.reviewReturnState = {
-    stepKey: currentStepKey.value,
     problem: currentProblem.value,
     result:  lastResult.value,
     answer:  answer.value,
@@ -186,9 +160,9 @@ function goChat() {
 </script>
 
 <template>
-  <FocusShell title="다시 풀기" :toast="toast" :scroll-key="`${currentStepKey}-${currentProblem?.problem_id}-${revealed}`" @back="router.push('/notes')">
+  <FocusShell title="다시 풀기" :toast="toast" :scroll-key="`${currentProblem?.problem_id}-${revealed}`" @back="router.push('/notes')">
     <template #topbar>
-      <span class="count">{{ quiz.reviewIdx + 1 }} / {{ quiz.reviewItems.length }} · {{ STEP_LABEL[currentStepKey] }}</span>
+      <span class="count">{{ quiz.reviewIdx + 1 }} / {{ quiz.reviewItems.length }}</span>
     </template>
 
     <div v-if="itemDone" class="center-msg">
@@ -300,7 +274,7 @@ function goChat() {
         >
           {{ submitting ? '제출 중…' : '제출하기' }}
         </WdsButton>
-        <WdsButton v-else variant="primary" size="large" block icon-right="arrow-right" @click="advance">
+        <WdsButton v-else variant="primary" size="large" block icon-right="arrow-right" @click="itemDone = true">
           다음
         </WdsButton>
       </div>
