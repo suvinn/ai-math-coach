@@ -236,3 +236,37 @@
   .app-nav-profile { justify-content: center; padding: 10px 0; }
   .page { padding-left: 20px; padding-right: 20px; }
 }
+
+/* ── 휴대폰: 문제 풀이·복습·챗봇 화면 ─────────────────────────── */
+@media (max-width: 760px) {
+  /* 본문만 스크롤하고 상단바와 하단 버튼은 항상 보이게 한다.
+     dvh는 주소창이 차지하는 높이를 뺀 실제 화면 높이. */
+  .focus-shell {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+  }
+  .focus-topbar { gap: 8px; padding: 0 16px 0 8px; }
+  .focus-topbar .title:first-child { padding-left: 12px; }
+  .focus-topbar .back { width: 44px; height: 44px; }
+  .focus-topbar .title { font-size: 18px; }
+  .focus-body .page { padding: 20px 16px 32px; }
+  .focus-foot .page { padding: 10px 16px; }
+
+  /* 줄바꿈이 안 되는 긴 수식은 그 칸 안에서 옆으로 밀어 본다 */
+  .focus-body .qstem,
+  .focus-body .play-options,
+  .focus-body .explain-text,
+  .focus-body .chat-bubble,
+  .modal-text,
+  .modal-explain {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  /* 안쪽 여백이 없는 칸은 분수 위아래가 잘리지 않게 조금 띄운다 */
+  .focus-body .qstem,
+  .modal-text { padding: 4px 0; }
+}

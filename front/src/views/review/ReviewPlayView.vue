@@ -15,6 +15,7 @@ import QuizStem from '@/components/quiz/QuizStem.vue'
 import OptionsBox from '@/components/common/OptionsBox.vue'
 import QuizOption from '@/components/common/QuizOption.vue'
 import InlineTex from '@/components/common/InlineTex.vue'
+import ConditionBox from '@/components/common/ConditionBox.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import WdsField from '@/components/common/WdsField.vue'
 import WdsIcon from '@/components/common/WdsIcon.vue'
@@ -41,6 +42,7 @@ const answer          = ref('')
 const selectedLabels  = ref([])
 const revealed         = ref(false)
 const lastResult       = ref(null)
+const showSolution     = ref(false) // 틀리면 힌트부터 보여 주고, 학생이 누르면 정답과 해설을 연다
 const subtypeDone      = ref(false)
 
 const subtype = computed(() => quiz.reviewSubtypes[quiz.reviewSubtypeIdx])
@@ -106,14 +108,15 @@ onMounted(async () => {
   }
 
   if (quiz.reviewReturnState) {
-    const { stepKey, problem, result } = quiz.reviewReturnState
+    const { stepKey, problem, result, answer: savedAnswer, showSolution: savedShow } = quiz.reviewReturnState
     quiz.reviewReturnState = null
     currentStepKey.value  = stepKey
     currentProblem.value  = problem
+    answer.value          = savedAnswer
     loadingProblem.value  = false
     if (result) {
-      lastResult.value = result
-      revealed.value   = true
+      reveal(result)
+      showSolution.value = savedShow
     }
     return
   }
@@ -201,9 +204,15 @@ function selectOption(label) {
 function optionState(label) {
   if (!revealed.value) return isSelected(label) ? 'selected' : ''
   const correctLabels = (lastResult.value?.correctLabel || '').split(',').map((s) => s.trim())
-  if (correctLabels.includes(label)) return 'correct'
+  if (showSolution.value && correctLabels.includes(label)) return 'correct'
   if (label === answer.value) return 'wrong'
   return ''
+}
+
+function reveal(result) {
+  lastResult.value   = result
+  revealed.value     = true
+  showSolution.value = result.isCorrect || !result.hint
 }
 
 async function submitCurrent() {
@@ -220,13 +229,14 @@ async function submitCurrent() {
   try {
     const res = await quiz.submit()
     const r = res.results[0]
-    lastResult.value = {
+    reveal({
       isCorrect:    r.is_correct,
       correctLabel: r.grading_answer || r.correct_answer,
       correctText:  r.correct_answer,
       explanation:  r.explanation,
-    }
-    revealed.value = true
+      hint:         r.hint,
+      wrongReason:  r.wrong_reason,
+    })
   } catch (e) {
     showToast(e?.response?.data?.message || '제출에 실패했어요', 'negative', 'circle-exclamation')
   } finally {
@@ -245,8 +255,14 @@ function submitRedo() {
   } else {
     isCorrect = answer.value.trim() === correctLabel
   }
-  lastResult.value = { isCorrect, correctLabel, correctText: p.answer, explanation: p.explanation }
-  revealed.value = true
+  reveal({
+    isCorrect,
+    correctLabel,
+    correctText: p.answer,
+    explanation: p.explanation,
+    hint:        p.hint,
+    wrongReason: p.wrong_reasons?.[answer.value.trim()],
+  })
 }
 
 function advance() {
@@ -287,17 +303,20 @@ function goChat() {
     stepKey: currentStepKey.value,
     problem: currentProblem.value,
     result:  lastResult.value,
+    answer:  answer.value,
+    showSolution: showSolution.value,
   }
   quiz.chatContext = {
     sessionId: currentStepKey.value === 'redo' ? quiz.parentSessionId : quiz.sessionId,
     problem:   currentProblem.value,
+    studentAnswer: answer.value,
   }
   router.push('/review/chat')
 }
 </script>
 
 <template>
-  <FocusShell title="보완 풀이" :toast="toast" @back="router.push('/quiz/coaching')">
+  <FocusShell title="보완 풀이" :toast="toast" :scroll-key="`${currentStepKey}-${currentProblem?.problem_id}-${revealed}`" @back="router.push('/quiz/coaching')">
     <template #topbar>
       <span class="count">유형 {{ quiz.reviewSubtypeIdx + 1 }} / {{ subtypeCount }} · {{ STEP_LABEL[currentStepKey] }}</span>
     </template>
@@ -316,7 +335,7 @@ function goChat() {
         <span class="wds-label-1" style="font-weight:700">
           {{ lastResult.isCorrect ? '정답이에요!' : '아쉽지만 틀렸어요' }}
         </span>
-        <span v-if="!lastResult.isCorrect" class="wds-caption-1">정답: <InlineTex :text="lastResult.correctLabel" /></span>
+        <span v-if="!lastResult.isCorrect && showSolution" class="wds-caption-1">정답: <InlineTex :text="lastResult.correctLabel" /></span>
       </div>
 
       <div class="row" style="gap:6px; flex-wrap:wrap">
@@ -340,7 +359,7 @@ function goChat() {
 
       <div v-if="mcOptions" class="stack-8">
         <div v-if="isMulti" class="wds-caption-1 assistive">정답을 모두 고르세요 (복수 선택)</div>
-        <div v-if="optionPreamble" class="option-preamble"><InlineTex :text="optionPreamble" /></div>
+        <ConditionBox v-if="optionPreamble" :text="optionPreamble" />
         <QuizOption
           v-for="(opt, i) in mcOptions"
           :key="opt.label"
@@ -369,9 +388,19 @@ function goChat() {
       </template>
 
       <div v-if="revealed && !lastResult.isCorrect" class="explain-box stack-12">
-        <div class="wds-label-1" style="font-weight:700">해설</div>
-        <div class="explain-text wds-body-2"><InlineTex :text="lastResult.explanation" /></div>
+        <template v-if="showSolution">
+          <div class="wds-label-1" style="font-weight:700">해설</div>
+          <div class="explain-text wds-body-2"><InlineTex :text="lastResult.explanation" /></div>
+        </template>
+        <template v-else>
+          <div class="wds-label-1" style="font-weight:700">힌트</div>
+          <div v-if="lastResult.wrongReason" class="explain-text wds-body-2"><InlineTex :text="lastResult.wrongReason" /></div>
+          <div class="explain-text wds-body-2"><InlineTex :text="lastResult.hint" /></div>
+        </template>
         <div class="chat-btn-row">
+          <button v-if="!showSolution" class="chat-btn" @click="showSolution = true">
+            <span class="wds-caption-1" style="color:var(--suql-accent); font-weight:600">정답과 해설 보기</span>
+          </button>
           <button class="chat-btn" @click="goChat">
             <WdsIcon name="sparkle" :size="15" color="var(--suql-accent)" />
             <span class="wds-caption-1" style="color:var(--suql-accent); font-weight:600">AI에게 질문하기</span>
@@ -438,12 +467,6 @@ function goChat() {
 .play-badge[data-tone='positive']   { background: var(--green-99);  color: var(--status-positive); }
 .play-badge[data-tone='cautionary'] { background: var(--orange-99); color: var(--status-cautionary); }
 .play-badge[data-tone='negative']   { background: var(--red-99);    color: var(--status-negative); }
-.option-preamble {
-  text-align: center;
-  font: var(--weight-regular) 15px/1.6 var(--font-sans);
-  color: var(--label-normal);
-  padding: 4px 0;
-}
 .play-assets { display: flex; flex-direction: column; gap: 10px; }
 .play-asset { display: flex; flex-direction: column; gap: 6px; }
 .play-asset img { max-width: 100%; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line-normal-normal); }
@@ -469,4 +492,10 @@ function goChat() {
 .chat-btn:hover { background: var(--blue-95, #e8f0ff); }
 .chat-btn-row { display: flex; gap: 8px; }
 .play-foot { display: flex; gap: 10px; }
+
+@media (max-width: 760px) {
+  .count { font-size: 12px; white-space: nowrap; }
+  .feedback-banner { flex-wrap: wrap; }
+  .chat-btn { min-height: 44px; }
+}
 </style>

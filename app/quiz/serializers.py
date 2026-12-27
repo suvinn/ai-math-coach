@@ -9,9 +9,9 @@ User = get_user_model()
 class RegisterSerializer(serializers.ModelSerializer):
     password                = serializers.CharField(write_only=True)
     # 선택 입력 — 빠른 진단에 사용
-    grade                   = serializers.CharField(required=False, default='중2')
-    current_chapter_major   = serializers.CharField(required=False, allow_blank=True, default='')
-    current_chapter_middle  = serializers.CharField(required=False, allow_blank=True, default='')
+    grade                   = serializers.CharField(required=False, default='중2', max_length=10)
+    current_chapter_major   = serializers.CharField(required=False, allow_blank=True, default='', max_length=50)
+    current_chapter_middle  = serializers.CharField(required=False, allow_blank=True, default='', max_length=50)
 
     class Meta:
         model  = User
@@ -107,7 +107,7 @@ class ProblemWithAnswerSerializer(ProblemPublicSerializer):
     """채점/오답 조회용 — answer, explanation, grading_answer 포함"""
     class Meta(ProblemPublicSerializer.Meta):
         fields = ProblemPublicSerializer.Meta.fields + [
-            "answer", "grading_answer", "explanation",
+            "answer", "grading_answer", "explanation", "hint", "wrong_reasons",
         ]
 
 

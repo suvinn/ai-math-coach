@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
+from pgvector.django import VectorField
 
 
 class User(AbstractUser):
@@ -11,6 +12,10 @@ class User(AbstractUser):
     # 회원가입 시 입력한 현재 진도 — 빠른 진단 세션 자동 생성에 사용
     current_chapter_major  = models.CharField(max_length=50, blank=True, default='')
     current_chapter_middle = models.CharField(max_length=50, blank=True, default='')
+    daily_chat_limit = models.PositiveSmallIntegerField(
+        '하루 질문 수', null=True, blank=True,
+        help_text='비워 두면 기본값(DAILY_CHAT_LIMIT)을 쓰고, 0이면 챗봇을 막는다.',
+    )
 
     class Meta:
         db_table = 'user'
@@ -29,6 +34,9 @@ class Problem(models.Model):
     question_image_bbox = models.JSONField(default=list)
     answer = models.CharField(max_length=200)
     explanation = models.TextField()
+    hint = models.TextField(blank=True, default='')
+    # 보기별 오답 이유: {"④": "..."}. 이유를 적어 둔 보기만 들어 있다.
+    wrong_reasons = models.JSONField(blank=True, default=dict)
     is_quizable = models.BooleanField(default=False)
     grading_answer = models.CharField(max_length=10, null=True, blank=True)
     is_multi_answer = models.BooleanField(default=False)
@@ -56,6 +64,16 @@ class Problem(models.Model):
             models.Index(fields=['is_quizable', 'difficulty']),      # 세션 생성 시 복합 필터
             models.Index(fields=['is_quizable', 'chapter_middle']),  # 단원 필터링
         ]
+
+
+class ProblemEmbedding(models.Model):
+    """비슷한 문제를 찾는 데 쓰는 벡터. build_vector_db가 채운다."""
+    problem = models.OneToOneField(Problem, on_delete=models.CASCADE, primary_key=True, related_name='embedding')
+    text    = models.TextField(help_text='임베딩한 문제 본문. 본문이 바뀐 문제만 다시 임베딩하려고 남긴다.')
+    vector  = VectorField(dimensions=1536)   # text-embedding-3-small
+
+    class Meta:
+        db_table = 'problem_embedding'
 
 
 class ProblemAsset(models.Model):
@@ -218,3 +236,39 @@ class Comment(models.Model):
     class Meta:
         db_table = 'comment'
         ordering = ['created_at']
+
+
+class ChatLog(models.Model):
+    """해설 챗봇 대화 — 질문과 답변 한 쌍이 한 행"""
+    user           = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='chat_logs')
+    session        = models.ForeignKey(QuizSession, on_delete=models.CASCADE, related_name='chat_logs')
+    problem        = models.ForeignKey(Problem, on_delete=models.PROTECT)
+    student_answer = models.CharField(max_length=200, blank=True)
+    question       = models.TextField()
+    answer         = models.TextField()
+    is_blocked     = models.BooleanField(default=False)
+    block_reason   = models.CharField(max_length=30, blank=True)
+    # AI 답변이 검사에 걸려 검수한 문장으로 바꾼 이유
+    fallback_reason = models.CharField(max_length=30, blank=True)
+    created_at     = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'chat_log'
+        ordering = ['created_at']
+
+
+class ApiUsage(models.Model):
+    """OpenAI를 한 번 부를 때마다 한 행. 비용은 볼 때 가격표로 계산한다."""
+    user          = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='api_usage')
+    purpose       = models.CharField(max_length=20, choices=[('chat', '챗봇'), ('coaching', 'AI 코칭')])
+    model         = models.CharField(max_length=60)
+    input_tokens  = models.PositiveIntegerField()
+    cached_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    created_at    = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'api_usage'
+        ordering = ['-created_at']
+        verbose_name = verbose_name_plural = 'API 사용량'
+        indexes = [models.Index(fields=['user', 'created_at'])]

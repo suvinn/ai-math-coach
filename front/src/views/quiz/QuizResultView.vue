@@ -10,6 +10,8 @@ import WeakRow from '@/components/common/WeakRow.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import WdsIcon from '@/components/common/WdsIcon.vue'
 import InlineTex from '@/components/common/InlineTex.vue'
+import ConditionBox from '@/components/common/ConditionBox.vue'
+import { parseCircledOptions, parseOptionPreamble } from '@/utils/circledOptions'
 
 const router = useRouter()
 const quiz = useQuizStore()
@@ -48,6 +50,12 @@ const weakSubtypes = computed(() => {
 const modalOpen = ref(false)
 const modalProblem = ref(null)
 const modalResult = ref(null)
+const modalCondition = computed(() =>
+  modalProblem.value ? parseOptionPreamble(modalProblem.value.question_with_options, modalProblem.value.question_text) : null
+)
+const modalOptions = computed(() =>
+  modalProblem.value ? parseCircledOptions(modalProblem.value.question_with_options) : null
+)
 
 async function openModal(r) {
   modalResult.value = r
@@ -100,7 +108,7 @@ function closeModal() {
             class="wrong-item"
           >
             <span class="wds-body-2 wrong-text">{{ r.problem_subtype }}</span>
-            <div style="display:flex; gap:8px;">
+            <div class="wrong-actions">
               <button class="comment-btn" @click="openModal(r)">
                 <WdsIcon name="message" :size="13" color="var(--suql-accent)" />
                 해설 보기
@@ -133,7 +141,7 @@ function closeModal() {
       <div class="modal-sheet">
         <div class="modal-head">
           <span class="wds-label-1" style="font-weight:700">해설 보기</span>
-          <button class="modal-close" @click="closeModal">
+          <button class="modal-close" aria-label="닫기" @click="closeModal">
             <WdsIcon name="close" :size="18" />
           </button>
         </div>
@@ -144,6 +152,10 @@ function closeModal() {
             <div class="modal-label">문제</div>
             <div v-if="modalProblem" class="modal-text">
               <InlineTex :text="modalProblem.question_text" />
+              <ConditionBox v-if="modalCondition" :text="modalCondition" class="modal-condition" />
+              <ol v-if="modalOptions" class="modal-options">
+                <li v-for="opt in modalOptions" :key="opt.label">{{ opt.label }} <InlineTex :text="opt.text" /></li>
+              </ol>
             </div>
             <div v-else class="assistive" style="text-align:center; padding:8px 0">불러오는 중…</div>
           </div>
@@ -198,6 +210,10 @@ function closeModal() {
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--fill-alternative);
+}
+.wrong-actions {
+  display: flex;
+  gap: 8px;
 }
 .wrong-text {
   color: var(--label-normal);
@@ -273,6 +289,15 @@ function closeModal() {
   font: var(--weight-regular) 14px/1.6 var(--font-sans);
   color: var(--label-normal);
 }
+.modal-condition { margin-top: 10px; }
+.modal-options {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .modal-answer {
   font: var(--weight-bold) 16px/1 var(--font-sans);
 }
@@ -283,6 +308,27 @@ function closeModal() {
   font: var(--weight-regular) 14px/1.7 var(--font-sans);
   color: var(--label-normal);
   white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .wrong-item {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px 4px;
+  }
+  .comment-btn {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .wrong-actions { justify-content: flex-end; }
+  .modal-backdrop { padding: 16px; }
+  .modal-sheet { max-height: 85dvh; }
+  .modal-close {
+    width: 44px;
+    height: 44px;
+    margin: -10px -12px -10px 0;
+  }
 }
 .wrong-color { color: var(--status-negative); }
 .correct-color { color: var(--status-positive); }

@@ -9,6 +9,7 @@ import QuizStem from '@/components/quiz/QuizStem.vue'
 import OptionsBox from '@/components/common/OptionsBox.vue'
 import QuizOption from '@/components/common/QuizOption.vue'
 import InlineTex from '@/components/common/InlineTex.vue'
+import ConditionBox from '@/components/common/ConditionBox.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import WdsField from '@/components/common/WdsField.vue'
 import { parseCircledOptions, parseOptionPreamble } from '@/utils/circledOptions'
@@ -107,7 +108,7 @@ async function finish() {
 </script>
 
 <template>
-  <FocusShell title="퀴즈" :toast="toast" @back="router.push('/')">
+  <FocusShell title="퀴즈" :toast="toast" :scroll-key="idx" @back="router.push('/')">
     <template #topbar>
       <div class="prog"><i :style="{ width: pct + '%' }" /></div>
       <span class="count">{{ idx + 1 }} / {{ total }}</span>
@@ -138,7 +139,7 @@ async function finish() {
       <div v-if="mcOptions" class="stack-8">
         <div v-if="isMulti" class="wds-caption-1 assistive">정답을 모두 고르세요 (복수 선택)</div>
         <!-- 선택지 앞 수식·조건 (question_with_options 에서 ① 이전 텍스트) -->
-        <div v-if="optionPreamble" class="option-preamble"><InlineTex :text="optionPreamble" /></div>
+        <ConditionBox v-if="optionPreamble" :text="optionPreamble" />
         <QuizOption
           v-for="(opt, i) in mcOptions"
           :key="opt.label"
@@ -252,12 +253,6 @@ async function finish() {
 .field-label {
   font: var(--weight-semibold) 13px/1 var(--font-sans);
   color: var(--label-alternative);
-}
-.option-preamble {
-  text-align: center;
-  font: var(--weight-regular) 15px/1.6 var(--font-sans);
-  color: var(--label-normal);
-  padding: 4px 0;
 }
 .play-foot {
   display: flex;

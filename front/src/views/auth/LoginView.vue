@@ -1,6 +1,6 @@
 <!-- 📄 src/views/auth/LoginView.vue -->
 <script setup>
-import { computed, ref, unref } from 'vue'
+import { computed, onMounted, ref, unref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/composables/useToast'
@@ -15,6 +15,9 @@ const { toast, showToast } = useToast()
 const username = ref('')
 const password = ref('')
 const loading = ref(false)
+
+const canSignup = ref(false)
+onMounted(async () => { canSignup.value = (await auth.signupMode()) !== 'closed' })
 
 const currentToast = computed(() => unref(toast))
 const isToastVisible = computed(() => Boolean(currentToast.value))
@@ -91,13 +94,13 @@ async function onLogin() {
             {{ loading ? '로그인 중…' : '로그인' }}
           </WdsButton>
 
-          <div class="divider">
+          <div v-if="canSignup" class="divider">
             <span></span>
             <em>또는</em>
             <span></span>
           </div>
 
-          <WdsButton variant="text" size="large" block @click="router.push('/register')">
+          <WdsButton v-if="canSignup" variant="text" size="large" block @click="router.push('/register')">
             회원가입
           </WdsButton>
         </div>

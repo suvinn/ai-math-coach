@@ -11,12 +11,22 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 import os
 from pathlib import Path
+
+import dj_database_url
 from dotenv import load_dotenv
 
 load_dotenv()
 
-GMS_KEY = os.environ.get('GMS_KEY', '')
-GMS_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
+OPENAI_API_KEY = os.environ.get('OPENAI_KEY', '')
+OPENAI_BASE_URL = 'https://api.openai.com/v1'
+# 학생에게 보일 글(챗봇 답변, AI 코칭)을 쓰는 모델과, 챗봇 질문을 거르고 답변을 검사하는 모델
+OPENAI_CHAT_MODEL = os.environ.get('OPENAI_CHAT_MODEL', 'gpt-6-luna')
+OPENAI_CHAT_EFFORT = os.environ.get('OPENAI_CHAT_EFFORT', 'low')  # 추론을 지원하지 않는 모델이면 빈 값
+OPENAI_CHECK_MODEL = os.environ.get('OPENAI_CHECK_MODEL', 'gpt-5.4-mini')
+# 학생 한 명이 하루(한국 시간)에 할 수 있는 챗봇 질문 수. 관리자 화면에서 학생마다 다르게 정할 수 있다.
+DAILY_CHAT_LIMIT = int(os.environ.get('DAILY_CHAT_LIMIT', 30))
+# 이 코드를 아는 사람만 가입할 수 있다. 비워 두면 서버에서는 가입이 막히고, 개발할 때는 열려 있다.
+SIGNUP_CODE = os.environ.get('SIGNUP_CODE', '').strip()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,10 +38,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# 서버에 올렸거나 서버 DB에 연결했으면 끈다(VERCEL은 Vercel이 넣어 주는 값이다).
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false' if os.environ.get('VERCEL') or os.environ.get('DATABASE_URL') else 'true').lower() == 'true'
 
-ALLOWED_HOSTS = []
+# 서버 주소. Vercel이 준 주소는 저절로 들어가고, 다른 주소를 쓰면 쉼표로 이어 적는다.
+ALLOWED_HOSTS = [
+    host.strip()
+    for name in ('ALLOWED_HOSTS', 'VERCEL_PROJECT_PRODUCTION_URL', 'VERCEL_BRANCH_URL', 'VERCEL_URL')
+    for host in os.environ.get(name, '').split(',')
+    if host.strip()
+]
 
 
 # Application definition
@@ -59,14 +75,23 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+# 서버에서는 화면과 API가 같은 주소라서 다른 주소를 허용하지 않는다.
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://localhost:3000",
-]
+] if DEBUG else []
 CORS_ALLOW_CREDENTIALS = True
 
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_HTTPONLY = True
+
+if not DEBUG:
+    # HTTPS는 앞단의 서버(Vercel)가 처리하고 이 헤더로 알려 준다.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24
 
 ROOT_URLCONF = 'config.urls'
 
@@ -77,6 +102,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # 비밀번호와 초대 코드를 마구 넣어 보지 못하게 로그인과 가입만 횟수를 제한한다.
+    'DEFAULT_THROTTLE_CLASSES': ['rest_framework.throttling.ScopedRateThrottle'],
+    'DEFAULT_THROTTLE_RATES': {'auth': '20/min'},
+    'NUM_PROXIES': None if DEBUG else 1,
 }
 
 TEMPLATES = [
@@ -101,12 +130,24 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# 서버에서는 DATABASE_URL에 Supabase(Postgres) 주소를 넣는다. 없으면 개발용 SQLite를 쓴다.
+if os.environ.get('DATABASE_URL'):
+    # Supabase의 6543번 포트(transaction mode)는 연결을 나눠 쓰므로, 연결을 붙잡아 두거나 서버 커서를 쓰면 안 된다.
+    DATABASES = {'default': dj_database_url.config(conn_max_age=0, disable_server_side_cursors=True)}
+    DATABASES['default'].setdefault('OPTIONS', {}).setdefault('sslmode', 'require')
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
+
+
+# 로그인 시도 횟수를 센다. Vercel에서는 서버가 여러 개로 뜰 수 있어 메모리가 아니라 DB에 함께 센다.
+# 표는 처음 한 번 createcachetable로 만든다.
+if os.environ.get('DATABASE_URL'):
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'django_cache'}}
 
 
 # Password validation
@@ -133,7 +174,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Seoul'   # 하루 질문 수와 연속 학습일이 한국 날짜로 바뀌게 한다
 
 USE_I18N = True
 
@@ -143,7 +184,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field

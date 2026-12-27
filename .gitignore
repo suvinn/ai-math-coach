@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .env
+.env.server
 venv/
 .ipynb_checkpoints/
 
@@ -16,3 +17,8 @@ chroma_db/
 db.sqlite3
 
 media/
+
+# collectstatic 결과
+app/staticfiles/
+
+.vercel/

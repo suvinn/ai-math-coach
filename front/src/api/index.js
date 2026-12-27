@@ -2,7 +2,8 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api/v1',
+  // 기본값은 같은 주소의 /api — 개발 중에는 vite.config.js의 프록시가 백엔드로 넘긴다
+  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
   withCredentials: true,
 })
 
