@@ -14,7 +14,6 @@ import random
 from datetime import date, timedelta
 from collections import defaultdict
 from .graph import build_chat_state, chat_graph, coaching_graph
-from .problem_text import build_problem_text
 from .usage import chat_limit, chats_today, track
 
 MAX_QUESTION_CHARS = 500
@@ -391,7 +390,7 @@ class QuizSessionCreateView(APIView):
                         problem_subtype=target_subtype
                     ).first() if target_subtype else None
                     if weak_obj:
-                        rec = weak_obj.recommendations.filter(
+                        rec = weak_obj.rec_problems.filter(
                             order_index=rec_order_index
                         ).select_related('problem').first()
                         if rec and rec.problem.id not in exclude_ids:
@@ -529,7 +528,7 @@ class QuizSessionSubmitView(APIView):
         score = 0
         for answer in answers:
             problem_id  = answer.get('problem_id')
-            user_answer = answer.get('user_answer', '').strip()
+            user_answer = answer.get('user_answer', '').strip()[:200]
             if problem_id not in problem_map:
                 continue
             problem = problem_map[problem_id]
@@ -782,8 +781,6 @@ class QuizSessionRecommendationsView(APIView):
             {
                 'problem_id':       r.problem.id,
                 'problem_subtype':  r.problem.problem_subtype,
-                'problem_text':     build_problem_text(r.problem),
-                'chapter_minor':    r.problem.chapter_minor,
                 'total_in_subtype': subtype_total[r.problem.problem_subtype],
                 'mistake':          r.problem.wrong_reasons.get(r.student_answer) or r.problem.hint,
                 'explanation':      r.problem.explanation or '',
@@ -980,11 +977,11 @@ class TodayRecommendationView(APIView):
         if not sample_problem:
             return Response({'status': 'success', 'data': {'has_recommendation': False, 'message': '추천할 문제가 없어요.'}})
         if mode == 'review':
-            preview_problems = Problem.objects.filter(problem_subtype=target.problem_subtype, is_quizable=True, difficulty='하')[:3]
+            preview_problems = Problem.objects.filter(problem_subtype=target.problem_subtype, is_quizable=True, difficulty='하').order_by('id')[:3]
         else:
             accuracy = target.correct_count / target.total_attempts if target.total_attempts > 0 else 0
             next_difficulty = '상' if accuracy >= 0.95 else '중'
-            preview_problems = Problem.objects.filter(problem_subtype=target.problem_subtype, is_quizable=True, difficulty=next_difficulty)[:3]
+            preview_problems = Problem.objects.filter(problem_subtype=target.problem_subtype, is_quizable=True, difficulty=next_difficulty).order_by('id')[:3]
         problems_data = [{'problem_id': p.id, 'problem_subtype': p.problem_subtype, 'difficulty': p.difficulty, 'question_text': p.question_text} for p in preview_problems]
         prefill = {'chapter_major': sample_problem.chapter_major, 'chapter_middle': sample_problem.chapter_middle, 'chapter_minor': sample_problem.chapter_minor, 'problem_subtype': target.problem_subtype, 'suggested_count': 10}
         return Response({'status': 'success', 'data': {'has_recommendation': True, 'mode': mode, 'recommended_subtype': target.problem_subtype, 'reason': reason, 'problems': problems_data, 'prefill': prefill}})
@@ -1143,7 +1140,7 @@ class PostListView(APIView):
             problem = Problem.objects.get(id=problem_id)
         except Problem.DoesNotExist:
             return Response({'status': 'error', 'message': '문제를 찾을 수 없습니다.'}, status=404)
-        title   = request.data.get('title', '').strip()
+        title   = request.data.get('title', '').strip()[:200]
         content = request.data.get('content', '').strip()
         if not title or not content:
             return Response({'status': 'error', 'message': '제목과 내용을 입력해주세요.'}, status=400)

@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 import os
 from pathlib import Path
+
+import dj_database_url
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -36,19 +38,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get('SECRET_KEY')
 
-# 서버에서는 Dockerfile이 DJANGO_DEBUG=false로 끈다.
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+# Vercel에서는 저절로 꺼진다(VERCEL은 Vercel이 넣어 주는 값이다).
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false' if os.environ.get('VERCEL') else 'true').lower() == 'true'
 
-# 서버 주소. 쉼표로 여러 개를 적을 수 있고, Railway에서는 적지 않아도 된다.
+# 서버 주소. 쉼표로 여러 개를 적을 수 있고, Vercel에서는 적지 않아도 된다.
 ALLOWED_HOSTS = [
     host.strip()
-    for host in (os.environ.get('ALLOWED_HOSTS') or os.environ.get('RAILWAY_PUBLIC_DOMAIN', '')).split(',')
+    for host in (os.environ.get('ALLOWED_HOSTS') or os.environ.get('VERCEL_PROJECT_PRODUCTION_URL', '')).split(',')
     if host.strip()
 ]
-
-# 학생 기록과 벡터 DB를 두는 곳. 서버에서는 다시 배포해도 지워지지 않는 볼륨을 적는다.
-DATA_DIR = Path(os.environ.get('DATA_DIR') or BASE_DIR)
-CHROMA_DIR = DATA_DIR / 'chroma_db'
 
 
 # Application definition
@@ -87,7 +85,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_HTTPONLY = True
 
 if not DEBUG:
-    # HTTPS는 앞단의 서버(Railway 등)가 처리하고 이 헤더로 알려 준다.
+    # HTTPS는 앞단의 서버(Vercel)가 처리하고 이 헤더로 알려 준다.
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
@@ -131,13 +129,18 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': DATA_DIR / 'db.sqlite3',
-        'OPTIONS': {'timeout': 20},
+# 서버에서는 DATABASE_URL에 Supabase(Postgres) 주소를 넣는다. 없으면 개발용 SQLite를 쓴다.
+if os.environ.get('DATABASE_URL'):
+    # Supabase의 6543번 포트(transaction mode)는 연결을 나눠 쓰므로, 연결을 붙잡아 두거나 서버 커서를 쓰면 안 된다.
+    DATABASES = {'default': dj_database_url.config(conn_max_age=0, disable_server_side_cursors=True)}
+    DATABASES['default'].setdefault('OPTIONS', {}).setdefault('sslmode', 'require')
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
     }
-}
 
 
 # Password validation

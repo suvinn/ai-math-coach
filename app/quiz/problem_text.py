@@ -5,7 +5,7 @@ question_text와 question_with_options는 데이터마다 담긴 내용이 다�
   - 식, <보기>, 그림 설명만 (question_text에는 없는 내용)
   - 문제의 일부 (question_text에 이미 있는 내용)
 question_text만 쓰면 "다음 부등식의 해를 구하시오."처럼 식이 빠지므로,
-챗봇·임베딩·추천 질의는 모두 build_problem_text()의 결과를 쓴다.
+챗봇과 임베딩은 모두 build_problem_text()의 결과를 쓴다.
 """
 import re
 

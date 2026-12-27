@@ -14,9 +14,11 @@ import json
 import re
 from typing import TypedDict, List, Optional, Tuple
 from openai import OpenAI
-import chromadb
 from django.conf import settings
-from .models import Problem
+from django.db import connection
+from django.db.models import Case, When
+from pgvector.django import CosineDistance
+from .models import Problem, ProblemEmbedding
 from .problem_text import build_problem_text, table_to_text
 from .usage import record
 from langgraph.graph import StateGraph, END
@@ -31,7 +33,7 @@ class CoachingState(TypedDict):
     all_correct:    bool
 
     # wrong_problems: 오답 문제 목록
-    # [{ problem_id, problem_subtype, problem_text, chapter_minor, total_in_subtype }]
+    # [{ problem_id, problem_subtype, total_in_subtype, mistake, explanation }]
     # total_in_subtype: 이 세션에서 푼 같은 유형 문제 수 (같은 유형이면 모두 같은 값)
     wrong_problems: List[dict]
 
@@ -59,47 +61,20 @@ def _get_client():
     return OpenAI(api_key=settings.OPENAI_API_KEY, base_url=settings.OPENAI_BASE_URL)
 
 
-def _get_collection():
-    chroma_client = chromadb.PersistentClient(path=str(settings.CHROMA_DIR))
-    return chroma_client.get_collection('problems')
+def similar_problem_ids(problem_id, problem_subtype, exclude_ids, limit, preferred_difficulty):
+    """같은 유형에서 추천할 문제 ID를 limit개까지 고른다.
 
-
-def _backfill_ids(collection, query_embedding, problem_subtype,
-                  chapter_minor, exclude_ids, limit, preferred_difficulty):
+    난이도가 맞는 문제가 먼저고, 그 안에서 틀린 문제와 본문이 비슷한 것이 먼저다.
+    보완 문제는 같은 유형이어야 하므로 모자라도 다른 유형으로 채우지 않는다.
     """
-    ChromaDB에서 유사 문제 ID를 limit개까지 단계적으로 채운다.
-    1티어: subtype + preferred_difficulty
-    2티어: subtype (난이도 무관)
-    — subtype이 다른 문제로는 절대 채우지 않음 (보완 문제는 같은 유형이어야 하므로)
-    """
-    exclude = set(exclude_ids)
-
-    def _query(where_filter, already):
-        result = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=20,
-            where=where_filter,
-        )
-        return [pid for pid in result['ids'][0]
-                if pid not in exclude and pid not in already]
-
-    chosen = []
-    tiers = [
-        {'$and': [
-            {'problem_subtype': {'$eq': problem_subtype}},
-            {'difficulty':      {'$eq': preferred_difficulty}},
-            {'is_quizable':     {'$eq': 'True'}},
-        ]},
-        {'$and': [
-            {'problem_subtype': {'$eq': problem_subtype}},
-            {'is_quizable':     {'$eq': 'True'}},
-        ]},
-    ]
-    for tier in tiers:
-        if len(chosen) >= limit:
-            break
-        chosen.extend(_query(tier, chosen)[:limit - len(chosen)])
-    return chosen
+    problems = Problem.objects.filter(problem_subtype=problem_subtype, is_quizable=True).exclude(id__in=exclude_ids)
+    order = [Case(When(difficulty=preferred_difficulty, then=0), default=1)]
+    # 벡터 거리는 Postgres에서만 잰다. 개발용 SQLite에서는 유형과 난이도만 맞춘다.
+    if connection.vendor == 'postgresql':
+        vector = ProblemEmbedding.objects.filter(problem_id=problem_id).values_list('vector', flat=True).first()
+        if vector is not None:
+            order.append(CosineDistance('embedding__vector', vector).asc(nulls_last=True))
+    return list(problems.order_by(*order, 'id').values_list('id', flat=True)[:limit])
 
 
 def analyze_node(state: CoachingState) -> dict:
@@ -178,9 +153,6 @@ def rag_node(state: CoachingState) -> dict:
     views.py가 이 ID들로 Recommendation 레코드를 생성하고
     order_index를 s1(1) → mid(2) → s2(3) 순으로 저장한다.
     """
-    client     = _get_client()
-    collection = _get_collection()
-
     weak_subtypes_data = []
 
     for rank, (subtype, wrong_count) in enumerate(state['top3'], start=1):
@@ -192,30 +164,13 @@ def rag_node(state: CoachingState) -> dict:
         if sample is None:
             continue
 
-        # 오답 문제 텍스트로 임베딩 생성
-        response = client.embeddings.create(
-            model='text-embedding-3-small',
-            input=[sample['problem_text']],
-        )
-        record(response)
-        query_embedding = response.data[0].embedding
-
-        chapter_minor = sample.get('chapter_minor', '')
-
         # 하 난이도 2개 (s1용 + s2용)
-        s1_ids = _backfill_ids(
-            collection, query_embedding, subtype, chapter_minor,
-            exclude_ids=state['solved_ids'],
-            limit=2,
-            preferred_difficulty='하',
+        s1_ids = similar_problem_ids(
+            sample['problem_id'], subtype, state['solved_ids'], limit=2, preferred_difficulty='하',
         )
-
         # 중 난이도 1개 (s1mid용) — 하 추천 문제도 제외
-        mid_ids = _backfill_ids(
-            collection, query_embedding, subtype, chapter_minor,
-            exclude_ids=list(set(state['solved_ids']) | set(s1_ids)),
-            limit=1,
-            preferred_difficulty='중',
+        mid_ids = similar_problem_ids(
+            sample['problem_id'], subtype, [*state['solved_ids'], *s1_ids], limit=1, preferred_difficulty='중',
         )
 
         weak_subtypes_data.append({
@@ -241,7 +196,7 @@ def harder_node(state: CoachingState) -> dict:
             chapter_middle=state['chapter_middle'],
             difficulty__in=next_difficulties,
             is_quizable=True,
-        ).exclude(id__in=state['solved_ids'])[:3]
+        ).exclude(id__in=state['solved_ids']).order_by('id')[:3]
     )
 
     harder_problem_ids = [
@@ -404,7 +359,7 @@ def validate_node(state: ChatState) -> dict:
             f'[문제]\n{state["problem_text"]}\n\n[학생의 말]\n{state["question"]}',
         )
         if result.get('block'):
-            return {'block_reason': result.get('reason') or 'off_topic'}
+            return {'block_reason': 'abuse' if result.get('reason') == 'abuse' else 'off_topic'}
     except Exception:
         # 필터 호출이 실패하면 통과시킨다 (서비스 중단 방지)
         pass

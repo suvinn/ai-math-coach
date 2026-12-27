@@ -1,16 +1,20 @@
 from datetime import timedelta
 from io import StringIO
 from types import SimpleNamespace
+from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .graph import analyze_node, feedback_node, reveals_answer
-from .models import ApiUsage, ChatLog, Problem, QuizSession, SessionProblem, SessionResult, User
+from .graph import analyze_node, feedback_node, reveals_answer, similar_problem_ids
+from .models import (
+    ApiUsage, ChatLog, Problem, ProblemEmbedding, QuizSession, SessionProblem, SessionResult, User,
+)
 from .problem_text import build_problem_text
 from .usage import cost, start_of_today
 
@@ -120,30 +124,62 @@ class QuizApiTestCase(TestCase):
         )
 
 
-class RecommendationQueryTests(QuizApiTestCase):
-    def test_추천_질의에_식이_들어간다(self):
-        with patch('quiz.views.coaching_graph.invoke', return_value={'ai_feedback': '피드백'}) as invoke:
-            self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
-        wrong_problem = invoke.call_args.args[0]['wrong_problems'][0]
-        self.assertIn(r'$4 x+7 \leq 19$', wrong_problem['problem_text'])
+def _embed(problem, *numbers):
+    """앞의 몇 자리만 정하고 나머지는 0으로 채운 벡터를 저장한다."""
+    vector = [*numbers, *[0.0] * (1536 - len(numbers))]
+    return ProblemEmbedding.objects.create(problem=problem, text=build_problem_text(problem), vector=vector)
 
+
+class SimilarProblemTests(TestCase):
+    def setUp(self):
+        self.wrong = _create_problem('W')
+        for problem_id, difficulty in (('A', '하'), ('B', '하'), ('C', '중'), ('D', '상')):
+            _create_problem(problem_id, difficulty=difficulty)
+        _create_problem('X', problem_subtype='다른 유형')
+        _create_problem('Y', is_quizable=False)
+
+    def pick(self, limit, difficulty='하', exclude=('W',)):
+        return similar_problem_ids('W', self.wrong.problem_subtype, exclude, limit, difficulty)
+
+    def test_난이도가_맞는_문제를_먼저_고르고_모자라면_같은_유형에서_채운다(self):
+        self.assertEqual(self.pick(2), ['A', 'B'])
+        self.assertEqual(self.pick(1, '중'), ['C'])
+        self.assertEqual(self.pick(10), ['A', 'B', 'C', 'D'])
+
+    def test_이미_푼_문제는_빼고_다른_유형으로_채우지_않는다(self):
+        self.assertEqual(self.pick(10, exclude=('W', 'A', 'C')), ['B', 'D'])
+        self.assertEqual(self.pick(10, exclude=('W', 'A', 'B', 'C', 'D')), [])
+
+    @skipUnless(connection.vendor == 'postgresql', '벡터 거리는 Postgres에서만 잰다')
+    def test_난이도가_같으면_비슷한_문제가_먼저_온다(self):
+        _embed(self.wrong, 1.0)
+        _embed(Problem.objects.get(id='A'), 0.0, 1.0)
+        self.assertEqual(self.pick(2), ['A', 'B'])   # 벡터가 없는 B는 뒤로 간다
+        _embed(Problem.objects.get(id='B'), 1.0, 0.1)
+        _embed(Problem.objects.get(id='C'), 1.0)
+        self.assertEqual(self.pick(3), ['B', 'A', 'C'])
+
+
+class CoachingInputTests(QuizApiTestCase):
     def test_고른_답의_오답_이유를_코칭에_넘긴다(self):
         Problem.objects.filter(id=self.problem.id).update(wrong_reasons={'②': '부호를 바꾸지 않았어요.'}, hint='힌트')
         with patch('quiz.views.coaching_graph.invoke', return_value={'ai_feedback': '피드백'}) as invoke:
             self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
         self.assertEqual(invoke.call_args.args[0]['wrong_problems'][0]['mistake'], '부호를 바꾸지 않았어요.')
 
-    def test_합친_본문을_임베딩한다(self):
+    def test_비슷한_문제를_추천으로_저장한다(self):
+        for problem_id, difficulty in (('A', '하'), ('B', '하'), ('C', '중')):
+            _create_problem(problem_id, difficulty=difficulty)
         llm = MagicMock()
         llm.chat.completions.create.return_value = _completion('피드백')
-        collection = MagicMock()
-        collection.query.return_value = {'ids': [[]]}
-        with patch('quiz.graph._get_client', return_value=llm), \
-             patch('quiz.graph._get_collection', return_value=collection):
+        with patch('quiz.graph._get_client', return_value=llm):
             self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
+        weak = self.session.weakness_report.weak_subtypes.get()
         self.assertEqual(
-            llm.embeddings.create.call_args.kwargs['input'], [build_problem_text(self.problem)],
+            list(weak.rec_problems.order_by('order_index').values_list('order_index', 'problem_id')),
+            [(1, 'A'), (2, 'C'), (3, 'B')],
         )
+        llm.embeddings.create.assert_not_called()   # 저장해 둔 벡터를 쓴다
 
 
 PASS  = '{"block": false, "reason": null}'
@@ -284,30 +320,47 @@ class BuildVectorDbTests(TestCase):
     def setUp(self):
         self.problem = _create_problem()
         self.openai = patch('quiz.management.commands.build_vector_db.OpenAI').start()
-        self.chroma = patch('quiz.management.commands.build_vector_db.chromadb.PersistentClient').start()
+        self.create = self.openai.return_value.embeddings.create
+        self.create.side_effect = lambda model, input: SimpleNamespace(
+            data=[SimpleNamespace(embedding=[0.5] * 1536) for _ in input],
+        )
         self.addCleanup(patch.stopall)
-        self.chroma.return_value.list_collections.return_value = [SimpleNamespace(name='problems')]
+
+    def build(self, *args):
+        call_command('build_vector_db', *args, stdout=StringIO())
 
     def test_합친_본문을_임베딩하고_저장한다(self):
-        create = self.openai.return_value.embeddings.create
-        create.return_value = SimpleNamespace(data=[SimpleNamespace(embedding=[0.1])])
-        call_command('build_vector_db', stdout=StringIO())
+        self.build()
         text = build_problem_text(self.problem)
-        self.assertEqual(create.call_args.kwargs['input'], [text])
-        added = self.chroma.return_value.create_collection.return_value.add.call_args.kwargs
-        self.assertEqual((added['ids'], added['documents']), (['P1'], [text]))
+        self.assertEqual(self.create.call_args.kwargs['input'], [text])
+        saved = ProblemEmbedding.objects.get()
+        self.assertEqual((saved.problem_id, saved.text, len(saved.vector)), ('P1', text, 1536))
 
-    def test_임베딩이_실패하면_기존_컬렉션을_지우지_않는다(self):
-        self.openai.return_value.embeddings.create.side_effect = RuntimeError('API 오류')
+    def test_본문이_바뀐_문제만_다시_임베딩한다(self):
+        _create_problem('P2')
+        self.build()
+        self.create.reset_mock()
+        self.build()
+        self.create.assert_not_called()
+        Problem.objects.filter(id='P2').update(question_text='바뀐 본문')
+        self.build()
+        self.assertEqual(len(self.create.call_args.kwargs['input']), 1)
+        self.assertIn('바뀐 본문', ProblemEmbedding.objects.get(problem_id='P2').text)
+
+    def test_도중에_실패해도_저장한_벡터는_남는다(self):
+        self.build()
+        _create_problem('P2')
+        self.create.side_effect = RuntimeError('API 오류')
         with self.assertRaises(RuntimeError):
-            call_command('build_vector_db', stdout=StringIO())
-        self.chroma.return_value.delete_collection.assert_not_called()
+            self.build()
+        self.assertEqual(list(ProblemEmbedding.objects.values_list('problem_id', flat=True)), ['P1'])
 
     @override_settings(OPENAI_API_KEY='')
-    def test_키가_없으면_시작하지_않는다(self):
+    def test_키가_없으면_시작하지_않고_개수만_볼_수는_있다(self):
         with self.assertRaises(CommandError):
-            call_command('build_vector_db', stdout=StringIO())
-        self.chroma.assert_not_called()
+            self.build()
+        self.build('--check')
+        self.openai.assert_not_called()
 
 
 def _paid(content, model='gpt-6-luna', tokens=(1000, 200, 100)):
@@ -352,17 +405,12 @@ class UsageTests(ChatTestCase):
         self.assertEqual(response.data['data']['answer'], self.ANSWER)
 
     def test_코칭이_부른_API도_남긴다(self):
-        llm, collection = MagicMock(), MagicMock()
+        llm = MagicMock()
         llm.chat.completions.create.return_value = _paid('피드백')
-        llm.embeddings.create.return_value = SimpleNamespace(
-            data=[SimpleNamespace(embedding=[0.1])], model='text-embedding-3-small', usage=SimpleNamespace(prompt_tokens=50),
-        )
-        collection.query.return_value = {'ids': [[]]}
-        with patch('quiz.graph._get_client', return_value=llm), patch('quiz.graph._get_collection', return_value=collection):
+        with patch('quiz.graph._get_client', return_value=llm):
             self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/recommendations')
         self.assertEqual(
-            sorted(self.user.api_usage.values_list('purpose', 'model', 'input_tokens')),
-            [('coaching', 'gpt-6-luna', 1000), ('coaching', 'text-embedding-3-small', 50)],
+            list(self.user.api_usage.values_list('purpose', 'model', 'input_tokens')), [('coaching', 'gpt-6-luna', 1000)],
         )
 
 

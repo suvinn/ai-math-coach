@@ -1,6 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.conf import settings
+from pgvector.django import VectorField
 
 
 class User(AbstractUser):
@@ -63,6 +64,16 @@ class Problem(models.Model):
             models.Index(fields=['is_quizable', 'difficulty']),      # 세션 생성 시 복합 필터
             models.Index(fields=['is_quizable', 'chapter_middle']),  # 단원 필터링
         ]
+
+
+class ProblemEmbedding(models.Model):
+    """비슷한 문제를 찾는 데 쓰는 벡터. build_vector_db가 채운다."""
+    problem = models.OneToOneField(Problem, on_delete=models.CASCADE, primary_key=True, related_name='embedding')
+    text    = models.TextField(help_text='임베딩한 문제 본문. 본문이 바뀐 문제만 다시 임베딩하려고 남긴다.')
+    vector  = VectorField(dimensions=1536)   # text-embedding-3-small
+
+    class Meta:
+        db_table = 'problem_embedding'
 
 
 class ProblemAsset(models.Model):

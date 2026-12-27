@@ -10,7 +10,7 @@
 
 - **퀴즈 풀기** — 대단원·중단원·문항 수를 골라 출제, 수식은 KaTeX로 렌더링
 - **약점 분석** — 채점 후 유형별 오답률을 계산해 취약 유형 Top 3와 AI 코칭 피드백 제공
-- **보완 문제 추천** — 취약 유형마다 같은 유형의 비슷한 문제를 `하` 2문제 + `중` 1문제로 추천 (ChromaDB 유사도 검색)
+- **보완 문제 추천** — 취약 유형마다 같은 유형의 비슷한 문제를 `하` 2문제 + `중` 1문제로 추천 (pgvector 유사도 검색)
 - **도전 문제** — 전부 맞히면 같은 단원에서 한 단계 어려운 문제 추천
 - **복습과 마스터 기록** — 오답 이어풀기, 유형별 복습 전후 정답률 기록
 - **풀이 챗봇** — 문제별 질문에 답하되, 수학과 무관하거나 악성인 질문과 지나치게 길어진 대화는 차단
@@ -66,8 +66,8 @@ flowchart LR
 
 | 분야 | 기술 |
 |---|---|
-| Backend | Python · Django 4.2 · Django REST Framework · SQLite |
-| AI | LangGraph · OpenAI API (답변·코칭 `gpt-6-luna`, 질문 필터·답변 검사 `gpt-5.4-mini`, `text-embedding-3-small`) · ChromaDB |
+| Backend | Python · Django 4.2 · Django REST Framework · PostgreSQL(Supabase), 개발용 SQLite |
+| AI | LangGraph · OpenAI API (답변·코칭 `gpt-6-luna`, 질문 필터·답변 검사 `gpt-5.4-mini`, `text-embedding-3-small`) · pgvector |
 | Frontend | Vue 3 · Pinia · Vue Router · Vite · KaTeX |
 
 <br>
@@ -90,7 +90,7 @@ pip install -r requirements.txt
 cd app
 python manage.py migrate
 python manage.py import_new_problems <문제 폴더>/1-01/problems.json <문제 폴더>/1-02/problems.json
-python manage.py build_vector_db      # 문제 임베딩 → ChromaDB
+python manage.py build_vector_db      # 새 문제와 바뀐 문제만 임베딩 → DB (--check: 개수만 보기)
 python manage.py runserver            # http://localhost:8000
 
 # 챗봇을 바꾼 뒤 같은 질문으로 비교 (실제 OpenAI 호출, 결과는 evals/results/)
@@ -105,15 +105,18 @@ npm run dev
 - `.env`의 `OPENAI_KEY`에는 OpenAI 공식 API 키를 넣습니다. `app/.env`가 있으면 그 파일을 먼저 읽습니다.
 - 프론트엔드는 기본으로 Vite 프록시(`/api` → `localhost:8000`)를 씁니다. API 주소를 바꾸려면 `front/.env.local`에 `VITE_API_BASE_URL`을 적습니다.
 - 문제 이미지(`media/`)는 레포에 포함되어 있지 않습니다.
+- `DATABASE_URL`이 없으면 SQLite(`app/db.sqlite3`)를 씁니다. 벡터 거리는 Postgres에서만 재므로, SQLite에서는 유형과 난이도만 맞춰 추천합니다.
+- `scripts/`와 `src/`의 데이터 정제 코드를 쓰려면 `scripts/requirements.txt`도 설치합니다.
 
 ### 서버에 올리기
 
-`Dockerfile`이 화면을 빌드해 Django와 한 서버에 올립니다. 학생 기록은 SQLite에 저장하므로, 다시 배포해도 지워지지 않는 볼륨을 `/data`에 연결해야 합니다.
+Vercel에 앱을, Supabase에 DB를 둡니다. (Vercel 설정 파일은 준비하는 중입니다.)
 
 | 환경 변수 | 뜻 |
 |---|---|
 | `SECRET_KEY`, `OPENAI_KEY` | 반드시 넣습니다. |
-| `ALLOWED_HOSTS` | 서버 주소. 쉼표로 여러 개를 적습니다. Railway에서는 자동으로 채워집니다. |
+| `DATABASE_URL` | Supabase의 Postgres 주소. 앱에는 transaction mode(6543번 포트), `migrate`에는 session mode(5432번 포트) 주소를 씁니다. |
+| `ALLOWED_HOSTS` | 서버 주소. 쉼표로 여러 개를 적습니다. Vercel에서는 기본 주소가 자동으로 채워집니다. |
 | `SIGNUP_CODE` | 이 코드를 아는 사람만 가입합니다. 비워 두면 가입이 막힙니다. |
 | `DAILY_CHAT_LIMIT` | 학생 한 명의 하루 챗봇 질문 수. 기본 30개입니다. |
 
