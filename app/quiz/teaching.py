@@ -178,50 +178,98 @@ def unit_list(user):
     return [{**unit, 'subtypes': list(unit['subtypes'].values())} for unit in units.values()]
 
 
-def start_levels(user):
-    """유형마다 '자동' 난이도가 시작하는 곳(LEVELS의 번호). 마지막에 푼 새 문제를 맞혔으면 한 단계 어렵게,
-    틀렸으면 한 단계 쉽게, 실수로 틀렸으면 그대로 낸다. 푼 적 없는 유형은 여기에 없고 '하'부터 낸다."""
-    levels = {}
-    for t in first_tries(user):
-        level = LEVELS.index(t['problem'].difficulty)
-        if t['is_correct']:
-            level = min(level + 1, len(LEVELS) - 1)
-        elif t['cause'] not in CARELESS:
-            level = max(level - 1, 0)
-        levels[(t['problem'].chapter_middle, t['problem'].problem_subtype)] = level
-    return levels
+def readiness(state):
+    """유형 하나가 얼마나 어려운 문제를 풀 준비가 됐는지. 클수록 어려운 문제를 준다.
+    마지막에 푼 새 문제를 맞혔으면 그보다 한 단계 위, 틀렸으면 한 단계 아래, 실수로 틀렸으면 그대로. 처음 내는 유형은 0"""
+    if not state:
+        return 0
+    last = state['tries'][-1]
+    level = LEVELS.index(last['problem'].difficulty)
+    if last['is_correct']:
+        return level + 1
+    return level if last['cause'] in CARELESS else level - 1
 
 
-def pick_progress(user, units, difficulty='auto', exclude=()):
+def split_ratio(count, ratio):
+    """문제 수를 비율(합 100)대로 나눈다. 나누어떨어지지 않으면 나머지가 큰 난이도부터, 같으면 쉬운 난이도부터 더 준다."""
+    parts = {d: count * ratio[d] // 100 for d in LEVELS}
+    rest = sorted(LEVELS, key=lambda d: -(count * ratio[d] % 100))[:count - sum(parts.values())]
+    return {d: n + (d in rest) for d, n in parts.items()}
+
+
+def pick_subtypes(user, unit, states, exclude):
+    """소단원 하나에서 문제를 낼 유형을 고른다. 단원에 놓인 순서대로 돌려주고, 여러 번 낼 유형은 여러 번 들어 있다.
+    안 푼 유형을 단원 순서대로 먼저, 다 풀었으면 많이 틀린 유형부터, 그다음은 진도로 덜 낸 유형부터 고른다.
+    한 유형을 두 번 내는 것은 고른 유형을 한 바퀴 돈 뒤이다. 보충으로 낸 문제는 덜 낸 유형을 셀 때 빼서 진도에서 밀리지 않게 한다."""
+    solved, used = solved_ids(user), used_ids(user)
+    extra = set(SessionProblem.objects.filter(
+        session__user=user, purpose__in=EXTRA).values_list('problem_id', flat=True))
+    problems = {}
+    for p in Problem.objects.filter(
+            chapter_major=unit['chapter_major'], chapter_middle=unit['chapter_middle'],
+            problem_subtype__in=unit['subtypes'], is_quizable=True).order_by('id'):
+        problems.setdefault(p.problem_subtype, []).append(p)
+    groups = []
+    for name, rows in problems.items():
+        state, mine = states.get((unit['chapter_middle'], name)), {p.id for p in rows} & used
+        if not mine:
+            reason = 'new'
+        elif mine - solved:
+            reason = 'waiting'   # 아직 제출하지 않은 숙제에 있다
+        else:
+            reason = 'wrong' if state and state['state'] == 'support' else 'solved'
+        groups.append({
+            'reason': reason,
+            'rank':   {'new': 0, 'wrong': 1}.get(reason, 2),
+            'wrong':  len(wrong_of(state['open'])) if reason == 'wrong' else 0,
+            'given':  len(mine - extra),
+            'level':  readiness(state),
+            'left':   [p for p in rows if p.id not in used and p.id not in exclude],
+            'times':  0,
+            'picked': [],
+        })
+    for _ in range(unit['count']):
+        ready = [g for g in groups if len(g['left']) > g['times']]
+        if not ready:
+            break
+        min(ready, key=lambda g: (g['times'], g['rank'], -g['wrong'], g['given']))['times'] += 1
+    return [g for g in groups for _ in range(g['times'])]
+
+
+def pick_progress(user, units, ratio, exclude=()):
     """선생님이 내기 전에 읽어 볼 진도 문제를 뽑는다. 새 문제가 모자라면 있는 만큼만 준다.
-    units: [{chapter_major, chapter_middle, subtypes, count}]. 고른 유형을 한 바퀴씩 돌고, 지금까지 덜 낸 유형이 먼저다.
-    자동 난이도는 같은 유형을 여러 개 내면 두 문제마다 한 단계씩 올린다. 원하는 난이도가 없으면 가장 가까운 것을 준다."""
-    used, starts, picked = used_ids(user), start_levels(user), []
+    units: [{chapter_major, chapter_middle, subtypes, count}], ratio: 난이도별 비율 {하, 중, 상}, 합 100
+    돌려주는 것: [(문제, 뽑힌 이유)], 비율대로 나눈 난이도별 문제 수
+    비율은 숙제 전체에 맞춘다. 준비된 유형에 어려운 문제를 주고, 준비된 정도가 같으면 단원 뒤쪽 유형에 준다."""
+    states, slots = subtype_states(user), []
     for unit in units:
-        groups = {}
-        for p in Problem.objects.filter(
-                chapter_major=unit['chapter_major'], chapter_middle=unit['chapter_middle'],
-                problem_subtype__in=unit['subtypes'], is_quizable=True).order_by('id'):
-            group = groups.setdefault(p.problem_subtype, {'given': 0, 'picked': [], 'left': []})
-            if p.id in used:
-                group['given'] += 1
-            elif p.id not in exclude:
-                group['left'].append(p)
-        for _ in range(unit['count']):
-            open_groups = [(name, g) for name, g in groups.items() if g['left']]
-            if not open_groups:
-                break
-            name, group = min(open_groups, key=lambda item: (len(item[1]['picked']), item[1]['given']))
-            if difficulty == 'auto':
-                want = starts.get((unit['chapter_middle'], name), 0) + len(group['picked']) // 2
-            else:
-                want = LEVELS.index(difficulty)
-            want = min(want, len(LEVELS) - 1)
-            problem = min(group['left'], key=lambda p: abs(LEVELS.index(p.difficulty) - want))
-            group['left'].remove(problem)
-            group['picked'].append(problem)
-        picked += [p for group in groups.values() for p in group['picked']]
-    return picked
+        chosen = pick_subtypes(user, unit, states, exclude)
+        slots += [{'group': g, 'ready': (g['level'], (i + 0.5) / len(chosen))} for i, g in enumerate(chosen)]
+    wanted = split_ratio(len(slots), ratio)
+
+    def give(slot, problem):
+        slot['group']['left'].remove(problem)
+        slot['group']['picked'].append(problem)
+        slot['filled'] = True
+
+    order, missing = sorted(slots, key=lambda s: s['ready']), []
+    for level, line in (('상', order[::-1]), ('하', order), ('중', order)):
+        need = wanted[level]
+        for slot in line:
+            found = next((p for p in slot['group']['left'] if p.difficulty == level), None)
+            if need and found and 'filled' not in slot:
+                give(slot, found)
+                need -= 1
+        missing += [LEVELS.index(level)] * need
+    # 그 난이도의 새 문제가 모자란 자리는 가장 가까운 난이도로 채운다.
+    missing.sort(reverse=True)
+    for slot in order:
+        if 'filled' not in slot:
+            want = missing.pop()
+            give(slot, min(slot['group']['left'], key=lambda p: abs(LEVELS.index(p.difficulty) - want)))
+    for slot in slots:   # 한 유형 안에서는 쉬운 문제부터 놓는다
+        slot['group']['picked'].sort(key=lambda p: (LEVELS.index(p.difficulty), p.id))
+    return [(s['group']['picked'].pop(0), s['group']['reason']) for s in slots], wanted
 
 
 def new_problems(user, chapter_middle, problem_subtype):

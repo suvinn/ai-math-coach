@@ -11,7 +11,7 @@ import ProblemCard from '@/components/teacher/ProblemCard.vue'
 import SubtypeLine from '@/components/teacher/SubtypeLine.vue'
 import { chapterName } from '@/utils/chapter'
 import { isoDay, shortDate } from '@/utils/date'
-import { LEVELS, MAX_COUNT, currentGoal } from '@/utils/homework'
+import { DEFAULT_RATIOS, LEVELS, MAX_COUNT, currentGoal, loadRatios, ratioSum, saveRatios } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,13 +43,20 @@ onMounted(async () => {
 // ── 1단계: 범위와 난이도 ──
 const units = ref([])        // 유형의 on은 고른 유형인지, 소단원의 typed는 직접 정한 문제 수(null이면 고른 유형 수)
 const goal = ref(null)       // 지금 맞춰 나갈 진도 목표
-const difficulty = ref('auto')
+const difficulty = ref('중')
+const ratios = ref(loadRatios())   // 난이도를 고르면 하, 중, 상을 섞는 비율
+const editing = ref(false)
 
-const DIFFICULTY_HINT = {
-  auto: '처음 내는 유형은 하부터, 맞힌 유형은 한 단계 어렵게, 틀린 유형은 한 단계 쉽게 내요.',
-  하: '유형마다 하 문제가 4개 있어요. 모자라면 가까운 난이도로 채워요.',
-  중: '유형마다 중 문제가 4개 있어요. 모자라면 가까운 난이도로 채워요.',
-  상: '유형마다 상 문제가 2개뿐이에요. 모자라면 가까운 난이도로 채워요.',
+const ratio = computed(() => ratios.value[difficulty.value])
+const sum = computed(() => ratioSum(ratio.value))
+const changed = computed(() => LEVELS.some((d) => ratio.value[d] !== DEFAULT_RATIOS[difficulty.value][d]))
+
+function setRatio(level, n) {
+  ratio.value[level] = n
+  if (LEVELS.every((d) => ratioSum(ratios.value[d]) === 100)) saveRatios(ratios.value)
+}
+function resetRatio() {
+  LEVELS.forEach((d) => setRatio(d, DEFAULT_RATIOS[difficulty.value][d]))
 }
 
 const left = (s) => s.total - s.given
@@ -79,6 +86,7 @@ function setCount(u, n) {
 
 const nextText = computed(() => {
   if (wanted.value > MAX_COUNT) return `한 번에 ${MAX_COUNT}문제까지 낼 수 있어요`
+  if (wanted.value && sum.value !== 100) return '난이도 비율의 합을 100%로 맞춰 주세요'
   if (wanted.value) return `${wanted.value}문제 뽑아 보기`
   return extras.value.length ? '보충 문제만 고르기' : '낼 소단원을 골라 주세요'
 })
@@ -86,7 +94,7 @@ const nextText = computed(() => {
 let drawn = ''   // 마지막으로 뽑은 조건. 바뀌지 않았으면 다시 뽑지 않아 고친 것이 남는다
 async function next() {
   const body = {
-    difficulty: difficulty.value,
+    ratio: ratio.value,
     units: units.value.filter(countOf).map((u) => ({
       chapter_major: u.chapter_major, chapter_middle: u.chapter_middle,
       subtypes: chosen(u).map((s) => s.problem_subtype), count: countOf(u),
@@ -95,7 +103,9 @@ async function next() {
   if (JSON.stringify(body) !== drawn) {
     busy.value = true
     try {
-      problems.value = body.units.length ? unwrap(await api.post(`${path}/preview`, { ...body, exclude: [...shownIds()] })) : []
+      const made = body.units.length ? unwrap(await api.post(`${path}/preview`, { ...body, exclude: [...shownIds()] })) : { problems: [] }
+      problems.value = made.problems
+      short.value = made.problems.length && LEVELS.some((d) => made.wanted[d] !== countLevel(d)) ? levelText((d) => made.wanted[d]) : ''
       drawn = JSON.stringify(body)
     } catch (e) {
       return fail(e, '문제를 뽑지 못했어요')
@@ -112,9 +122,10 @@ const problems = ref([])
 const pools = {}             // 유형마다 아직 내지 않은 문제. 처음 바꿀 때 불러온다
 
 const progressIds = computed(() => new Set(problems.value.map((p) => p.id)))
-const summary = computed(() => LEVELS.map((d) => [d, problems.value.filter((p) => p.difficulty === d).length])
-  .filter(([, n]) => n).map(([d, n]) => `${d} ${n}`).join(', '))
-const filled = computed(() => difficulty.value === 'auto' ? 0 : problems.value.filter((p) => p.difficulty !== difficulty.value).length)
+const countLevel = (level) => problems.value.filter((p) => p.difficulty === level).length
+const levelText = (count) => LEVELS.filter(count).map((d) => `${d} ${count(d)}`).join(', ')
+const short = ref('')        // 새 문제가 모자라 비율대로 뽑지 못했을 때, 비율대로면 몇 문제씩인지
+const REASON = { new: '안 푼 유형', wrong: '틀린 유형', waiting: '숙제 중인 유형', solved: '푼 유형' }
 
 /** 이 자리의 문제를 같은 유형의 새 문제로 바꾼다. move가 -1이면 더 쉬운 것, 1이면 더 어려운 것 */
 async function swap(i, move) {
@@ -135,7 +146,7 @@ async function swap(i, move) {
   const shown = shownIds()
   const found = pool.find((p) => p.difficulty === want && !progressIds.value.has(p.id) && !shown.has(p.id))
   if (!found) return showToast(`이 유형에는 난이도 ${want}인 새 문제가 더 없어요`, 'negative', 'circle-exclamation')
-  problems.value[i] = found
+  problems.value[i] = { ...found, reason: old.reason }
   // 뺀 문제는 맨 뒤로 보내 한 바퀴 돌면 다시 볼 수 있다.
   pool.push(...pool.splice(pool.findIndex((p) => p.id === old.id), 1))
 }
@@ -212,7 +223,7 @@ onBeforeRouteLeave(() => {
     @back="step === 2 ? (step = 1) : router.push(path)"
   >
     <template v-if="ready && step === 1">
-      <h2 class="section-title">소단원과 문제 수 <span class="hint">덜 낸 유형부터 골고루 뽑아요</span></h2>
+      <h2 class="section-title">소단원과 문제 수 <span class="hint">안 푼 유형, 틀린 유형 순서로 뽑아요</span></h2>
       <ul class="units block">
         <li v-for="u in units" :key="u.chapter_middle">
           <div class="unit">
@@ -245,9 +256,23 @@ onBeforeRouteLeave(() => {
 
       <h2 class="section-title">난이도</h2>
       <div class="levels" role="radiogroup" aria-label="난이도">
-        <button v-for="d in ['auto', ...LEVELS]" :key="d" class="pick" role="radio" :aria-checked="difficulty === d" @click="difficulty = d">{{ d === 'auto' ? '자동' : d }}</button>
+        <button v-for="d in LEVELS" :key="d" class="pick" role="radio" :aria-checked="difficulty === d" @click="difficulty = d">{{ d }}</button>
       </div>
-      <p class="note note--below">{{ DIFFICULTY_HINT[difficulty] }}</p>
+      <div class="mix">
+        <span>{{ LEVELS.map((d) => `${d} ${ratio[d]}%`).join(' · ') }}</span>
+        <button class="text-btn" :aria-expanded="editing" @click="editing = !editing">{{ editing ? '접기' : '비율 바꾸기' }}</button>
+      </div>
+      <div v-if="editing" class="ratios">
+        <div v-for="d in LEVELS" :key="d" class="ratio">
+          <span>{{ d }} (%)</span>
+          <CountStepper :model-value="ratio[d]" :max="100" :step="10" :label="`${d} 문제 비율`" @update:model-value="setRatio(d, $event)" />
+        </div>
+        <div class="ratio">
+          <span :data-bad="sum !== 100">합 {{ sum }}%</span>
+          <button v-if="changed" class="text-btn" @click="resetRatio">기본 비율로</button>
+        </div>
+      </div>
+      <p class="note">맞힌 유형에는 어려운 문제를, 처음이거나 틀린 유형에는 쉬운 문제를 먼저 줘요.<template v-if="editing"> 바꾼 비율은 이 기기에 저장돼요.</template></p>
     </template>
 
     <template v-if="ready && step !== 1">
@@ -284,13 +309,13 @@ onBeforeRouteLeave(() => {
       </template>
 
       <template v-if="problems.length">
-        <h2 class="section-title">진도 {{ problems.length }}문제 <span class="hint">{{ summary }}</span></h2>
-        <p v-if="filled" class="note">난이도 {{ difficulty }}인 새 문제가 모자라 {{ filled }}문제는 다른 난이도로 채웠어요.</p>
+        <h2 class="section-title">진도 {{ problems.length }}문제 <span class="hint">{{ levelText(countLevel) }}</span></h2>
+        <p v-if="short" class="note">비율대로면 {{ short }}인데, 새 문제가 모자라 가까운 난이도로 채웠어요.</p>
         <template v-for="(p, i) in problems" :key="p.id">
           <h3 v-if="p.chapter_middle !== problems[i - 1]?.chapter_middle" class="chapter">{{ chapterName(p.chapter_middle) }}</h3>
           <ProblemCard :problem="p">
             <template #head>
-              <p class="card-head"><b>{{ i + 1 }}</b> {{ p.problem_subtype }} <span class="tag">{{ p.difficulty }}</span></p>
+              <p class="card-head"><b>{{ i + 1 }}</b> {{ p.problem_subtype }} <span class="tag">{{ p.difficulty }}</span> <span class="tag" :data-tone="p.reason === 'wrong' ? 'support' : null">{{ REASON[p.reason] }}</span></p>
             </template>
             <button class="pick small" :disabled="busy" @click="swap(i, 0)">바꾸기</button>
             <button v-if="p.difficulty !== '하'" class="pick small" :disabled="busy" @click="swap(i, -1)">더 쉽게</button>
@@ -302,7 +327,7 @@ onBeforeRouteLeave(() => {
     </template>
 
     <template #foot>
-      <WdsButton v-if="step === 1" block :disabled="busy || !ready || wanted > MAX_COUNT || !(wanted || extras.length)" @click="next">
+      <WdsButton v-if="step === 1" block :disabled="busy || !ready || wanted > MAX_COUNT || (wanted > 0 && sum !== 100) || !(wanted || extras.length)" @click="next">
         {{ busy ? '뽑는 중…' : nextText }}
       </WdsButton>
       <WdsButton v-else block :disabled="busy || !dueDate || !(problems.length + pickedCount)" @click="submit">{{ submitText }}</WdsButton>
@@ -315,7 +340,6 @@ onBeforeRouteLeave(() => {
 .hint { font-weight: var(--weight-regular); color: var(--label-assistive); }
 .note { margin: 0 0 12px; font: var(--weight-regular) 14px/1.6 var(--font-sans); color: var(--label-alternative); }
 .note.block { margin: -16px 0 28px; }
-.note--below { margin-top: 8px; }
 
 .units, .types { margin-top: 0; padding: 0; list-style: none; }
 .units { border-bottom: 1px solid var(--line-normal-normal); }
@@ -327,8 +351,13 @@ onBeforeRouteLeave(() => {
 .types { margin-left: 32px; }
 .types li { border-top: 1px solid var(--line-normal-normal); }
 .check--type { padding: 8px 0; }
-.levels { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 8px; }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .levels .pick { padding: 10px 0; text-align: center; }
+.mix, .ratio { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font: var(--weight-medium) 15px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.mix { margin-top: 6px; }
+.ratios { margin-bottom: 12px; }
+.ratio { padding: 6px 0; border-top: 1px solid var(--line-normal-normal); }
+.ratio [data-bad='true'] { color: var(--status-negative); }
 
 .extras { display: flex; flex-direction: column; gap: 8px; }
 .extra { border: 1px solid var(--line-normal-normal); border-radius: 12px; }

@@ -3,6 +3,7 @@
 const props = defineProps({
   modelValue: { type: Number, required: true },
   max: { type: Number, required: true },
+  step: { type: Number, default: 1 },
   label: { type: String, required: true },
 })
 const emit = defineEmits(['update:modelValue'])
@@ -16,9 +17,9 @@ function onInput(event) {
 
 <template>
   <span class="stepper" role="group" :aria-label="label" :data-on="modelValue > 0">
-    <button type="button" aria-label="빼기" :disabled="modelValue <= 0" @click="emit('update:modelValue', modelValue - 1)">−</button>
+    <button type="button" aria-label="빼기" :disabled="modelValue <= 0" @click="emit('update:modelValue', Math.max(0, modelValue - step))">−</button>
     <input type="number" inputmode="numeric" min="0" :max="max" :aria-label="label" :value="modelValue" @focus="$event.target.select()" @change="onInput" />
-    <button type="button" aria-label="더하기" :disabled="modelValue >= max" @click="emit('update:modelValue', modelValue + 1)">+</button>
+    <button type="button" aria-label="더하기" :disabled="modelValue >= max" @click="emit('update:modelValue', Math.min(max, modelValue + step))">+</button>
   </span>
 </template>
 
