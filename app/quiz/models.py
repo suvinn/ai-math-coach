@@ -37,6 +37,10 @@ class Problem(models.Model):
     hint = models.TextField(blank=True, default='')
     # 보기별 오답 이유: {"④": "..."}. 이유를 적어 둔 보기만 들어 있다.
     wrong_reasons = models.JSONField(blank=True, default=dict)
+    # 문제 아래에 보여 줄 그림(SVG). 챗봇과 추천은 글만 읽는다.
+    figure = models.TextField(blank=True, default='')
+    # 보기를 그림으로 보여 줄 때만 쓴다: [{"text": "그림 앞에 쓸 글", "svg": "..."}, ...] 보기 순서대로
+    option_figures = models.JSONField(blank=True, default=list)
     is_quizable = models.BooleanField(default=False)
     grading_answer = models.CharField(max_length=10, null=True, blank=True)
     is_multi_answer = models.BooleanField(default=False)
