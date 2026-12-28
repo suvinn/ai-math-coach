@@ -6,10 +6,12 @@ import { useToast } from '@/composables/useToast'
 import AppShell from '@/components/common/AppShell.vue'
 import MistakeExample from '@/components/quiz/MistakeExample.vue'
 import MistakeTypePicker from '@/components/teacher/MistakeTypePicker.vue'
+import SubtypeList from '@/components/teacher/SubtypeList.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import WdsIcon from '@/components/common/WdsIcon.vue'
 import { chapterName } from '@/utils/chapter'
 import { isoDay, shortDate } from '@/utils/date'
+import { currentGoal, newSubtypes } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
@@ -38,23 +40,20 @@ async function save(request) {
   }
 }
 
-// ── 유형 현황 ──
-const STATE = { support: '보충 필요', check: '확인 필요', done: '보충 끝' }
-
-function subtypeText(t) {
-  if (!t.given) return '아직 안 냈어요'
-  if (!t.solved) return `${t.given}문제를 냈어요`
-  return `${t.solved}문제 풀고 ${t.wrong}문제 틀림 · 새 문제 ${t.total - t.given}개 남음`
-}
-
 // ── 진도 목표 ──
 const goalUnit = ref('')
 const goalDate = ref(isoDay(14))
 const unitsWithoutGoal = computed(() => student.value.units.filter(
   (u) => !student.value.goals.some((g) => g.chapter_middle === u.chapter_middle && g.chapter_major === u.chapter_major)
 ))
-const month = new Date().getMonth() + 1
-const monthGoals = computed(() => student.value.goals.filter((g) => g.due_date.slice(0, 7) === isoDay().slice(0, 7)))
+const current = computed(() => currentGoal(student.value.goals, student.value.units))
+
+function goalText(g) {
+  if (g.finished_on) return `${shortDate(g.finished_on)}에 마침`
+  const unit = student.value.units.find((u) => u.chapter_major === g.chapter_major && u.chapter_middle === g.chapter_middle)
+  const left = unit ? newSubtypes(unit).length : 0
+  return `${shortDate(g.due_date)}까지 · ${left ? `안 낸 유형 ${left}개` : '모든 유형을 한 번씩 냈어요'}`
+}
 
 async function addGoal() {
   const u = unitsWithoutGoal.value[goalUnit.value]
@@ -85,6 +84,7 @@ async function makeReport() {
     <template v-else>
       <router-link to="/teacher" class="back-link">학생 목록</router-link>
       <h1 class="page-title">{{ student.name }}</h1>
+      <WdsButton block class="give" @click="router.push(`/teacher/students/${student.id}/homework`)">숙제 내기</WdsButton>
 
       <section class="list-section">
         <h2 class="section-title">보충할 유형</h2>
@@ -110,7 +110,6 @@ async function makeReport() {
             <span class="tag" :data-tone="s.purpose">{{ s.purpose === 'support' ? '보충 필요' : '확인 필요' }}</span>
           </li>
         </ul>
-        <WdsButton block class="gap" @click="router.push(`/teacher/students/${student.id}/homework`)">숙제 내기</WdsButton>
       </section>
 
       <section class="list-section">
@@ -132,33 +131,18 @@ async function makeReport() {
       </section>
 
       <section class="list-section">
-        <h2 class="section-title">유형 현황</h2>
-        <details v-for="u in student.units" :key="u.chapter_middle" class="unit">
-          <summary>
-            {{ chapterName(u.chapter_middle) }}
-            <span>{{ u.subtypes.length }}유형 중 {{ u.subtypes.filter((t) => t.solved).length }}유형 풀었어요</span>
-          </summary>
-          <ul>
-            <li v-for="t in u.subtypes" :key="t.problem_subtype">
-              <span class="list-main">
-                <span>{{ t.problem_subtype }}</span>
-                <span class="list-sub">{{ subtypeText(t) }}</span>
-              </span>
-              <span v-if="STATE[t.state]" class="tag" :data-tone="t.state">{{ STATE[t.state] }}</span>
-            </li>
-          </ul>
-        </details>
-      </section>
-
-      <section class="list-section">
-        <h2 class="section-title">
-          진도 목표<template v-if="monthGoals.length"> · {{ month }}월 {{ monthGoals.length }}단원 중 {{ monthGoals.filter((g) => g.finished_on).length }}단원 마침</template>
-        </h2>
+        <h2 class="section-title">진도 목표</h2>
+        <p v-if="current" class="pace">
+          <b>{{ chapterName(current.chapter_middle) }}</b><br />
+          <template v-if="current.late">목표 날짜가 지났고 안 낸 유형이 {{ current.perHomework }}개 남았어요.</template>
+          <template v-else>목표 날짜까지 숙제를 {{ current.homeworks }}번 낼 수 있어요. 숙제마다 {{ current.perHomework }}유형씩 내면 맞아요.</template>
+        </p>
+        <p v-else-if="!student.goals.length" class="none">소단원을 마칠 날짜를 정하면, 숙제마다 몇 문제씩 내야 하는지 계산해 숙제 내기에 미리 넣어 둬요.</p>
         <ul v-if="student.goals.length" class="list">
           <li v-for="g in student.goals" :key="g.id" class="list-row goal">
             <span class="list-main">
               <span class="list-title">{{ chapterName(g.chapter_middle) }}</span>
-              <span class="list-sub">{{ g.finished_on ? `${shortDate(g.finished_on)}에 마침` : `${shortDate(g.due_date)}까지` }}</span>
+              <span class="list-sub">{{ goalText(g) }}</span>
             </span>
             <button class="text-btn" @click="save(api.patch(`/teacher/goals/${g.id}`, { finished: !g.finished_on }))">
               {{ g.finished_on ? '마침 취소' : '마쳤어요' }}
@@ -192,6 +176,11 @@ async function makeReport() {
           <WdsButton variant="secondary" @click="makeReport">보고서 만들기</WdsButton>
         </div>
       </section>
+
+      <section class="list-section">
+        <h2 class="section-title">유형별 기록</h2>
+        <SubtypeList v-for="u in student.units" :key="u.chapter_middle" :unit="u" />
+      </section>
     </template>
   </AppShell>
 </template>
@@ -199,14 +188,11 @@ async function makeReport() {
 <style scoped>
 .back-link { display: inline-block; padding: 8px 0; font: var(--weight-medium) 14px/1.4 var(--font-sans); color: var(--label-assistive); }
 .none { margin: 0; font: var(--weight-regular) 14px/1.6 var(--font-sans); color: var(--label-assistive); }
-.gap { margin-top: 12px; }
+.give { margin-bottom: 28px; }
+.pace { margin: 0 0 12px; font: var(--weight-regular) 15px/1.6 var(--font-sans); }
+.pace b { font-weight: var(--weight-semibold); }
 .suggestion { align-items: flex-start; }
 .goal { gap: 8px; }
-.unit { margin-bottom: 8px; border: 1px solid var(--line-normal-normal); border-radius: 14px; }
-.unit summary { padding: 14px 16px; cursor: pointer; font: var(--weight-semibold) 16px/1.5 var(--font-sans); }
-.unit summary span { display: block; font: var(--weight-regular) 14px/1.5 var(--font-sans); color: var(--label-alternative); }
-.unit ul { margin: 0; padding: 0 16px 6px; list-style: none; }
-.unit li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line-normal-normal); font: var(--weight-medium) 15px/1.5 var(--font-sans); }
 .form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 12px; }
 .form > :last-child { grid-column: 1 / -1; }
 </style>

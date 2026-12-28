@@ -260,8 +260,16 @@ class TeachingTests(TestCase):
                          {'due_date': str(self.today + timedelta(days=3)), **body}, code)
         return data and Homework.objects.get(id=data['id']).session
 
-    def progress(self, count, subtypes=()):
-        return {'chapter_major': '부등식', 'chapter_middle': '일차부등식', 'subtypes': list(subtypes), 'count': count}
+    def preview(self, *units, code=200, **body):
+        """units: (문제 수, 유형들)이나 소단원까지 적은 것"""
+        rows = [u if isinstance(u, dict) else {'count': u[0], 'subtypes': list(u[1])} for u in units]
+        rows = [{'chapter_major': '부등식', 'chapter_middle': '일차부등식', **r} for r in rows]
+        data = self.call(self.teacher, 'post', f'teacher/students/{self.student.id}/preview',
+                         {'units': rows, 'difficulty': 'auto', **body}, code)
+        return data and [p['id'] for p in data]
+
+    def progress(self, count, subtypes=('A', 'B')):
+        return self.preview((count, subtypes))
 
     def solve(self, session, wrong=(), days_ago=0):
         answers = [{'problem_id': p, 'user_answer': '②' if i in wrong else '①'} for i, p in enumerate(self.ids(session))]
@@ -289,23 +297,43 @@ class TeachingTests(TestCase):
         for result in session.results.filter(is_correct=False):
             self.call(self.teacher, 'patch', f'teacher/results/{result.id}', {'mistake_type': cause})
 
-    def test_진도_문제는_유형과_난이도를_섞고_다시_내지_않는다(self):
-        first = self.assign(progress=self.progress(4))
-        self.assertEqual(self.ids(first), ['A0', 'A4', 'B0', 'B4'])   # 유형마다 하 → 중
-        self.assertEqual(self.ids(self.assign(progress=self.progress(2, ['B']))), ['B1', 'B5'])
-        self.assign(progress=self.progress(16))
-        self.assign(400, progress=self.progress(1))
+    def test_유형을_돌아가며_뽑고_낸_문제는_다시_뽑지_않는다(self):
+        self.assertEqual(self.progress(3), ['A0', 'A1', 'B0'])
+        self.assertEqual(self.progress(3), ['A0', 'A1', 'B0'])   # 뽑아 보기만 해서는 저장되지 않는다
+        self.assign(progress=self.progress(3))
+        self.assertEqual(self.progress(1), ['B1'])               # 덜 낸 유형이 먼저다
+        self.assertEqual(self.preview((1, 'A'), exclude=['A2']), ['A3'])
+        self.assertEqual(len(self.progress(50)), 17)             # 새 문제가 있는 만큼만 준다
 
-    def test_문제_수를_정해_유형_16개를_한_번씩_낸다(self):
-        names = [f'유형{i:02d}' for i in range(16)]
-        for name in names:
-            for i, difficulty in enumerate('하중'):
-                _create_problem(f'{name}-{i}', problem_subtype=name, difficulty=difficulty)
-        self.assign(progress=self.progress(1, names[3:4]))   # 이미 더 낸 유형이 있어도 빠지지 않는다
-        session = self.assign(progress=self.progress(16, names))
-        self.assertEqual(sorted(session.session_problems.values_list('problem__problem_subtype', flat=True)), names)
-        self.assertEqual(len(self.ids(self.assign(progress=self.progress(50)))), 35)   # 남은 새 문제까지만 낸다
-        self.assign(400, progress=self.progress(51))
+    def test_여러_소단원을_한_숙제로_내고_정한_문제가_그대로_나간다(self):
+        for i, difficulty in enumerate('하중상'):
+            _create_problem(f'C{i}', chapter_middle='연립방정식', problem_subtype='C', difficulty=difficulty)
+        other = {'chapter_middle': '연립방정식', 'subtypes': ['C'], 'count': 2}
+        self.assertEqual(self.preview((1, 'B'), other), ['B0', 'C0', 'C1'])
+        self.assertEqual(self.ids(self.assign(progress=['C2', 'B0', 'A9'])), ['C2', 'B0', 'A9'])
+        for bad in (['C2'], ['A1', 'A1'], ['없는 문제'], []):   # 낸 문제, 두 번, 없는 문제, 빈 목록
+            self.assign(400, progress=bad)
+        self.assertEqual(Homework.objects.count(), 1)
+        for bad in ([(1, 'A'), (1, 'B')], [(51, 'A')], [(0, 'A')], [(1, '')], []):   # 소단원 두 번, 너무 많음, 0개, 유형 없음
+            self.preview(*bad, code=400)
+        self.preview((1, 'A'), difficulty='최상', code=400)
+
+    def test_난이도를_고르면_그_난이도로_모자라면_가까운_것으로_뽑는다(self):
+        self.assertEqual(self.preview((2, 'A'), difficulty='중'), ['A4', 'A5'])
+        self.assertEqual(self.preview((3, 'A'), difficulty='상'), ['A8', 'A9', 'A4'])
+
+    def test_자동_난이도는_맞히면_어렵게_틀리면_쉽게_낸다(self):
+        self.assertEqual(self.preview((5, 'A')), ['A0', 'A1', 'A4', 'A5', 'A8'])   # 두 문제마다 한 단계
+        self.solve(self.assign(progress=['A0', 'B4']), wrong=[1])
+        self.assertEqual(self.progress(2), ['A4', 'B0'])     # 맞힌 A는 하 → 중, 틀린 B는 중 → 하
+        self.mark(QuizSession.objects.get(), 'calc')
+        self.assertEqual(self.progress(2), ['A4', 'B5'])     # 실수로 틀렸으면 그대로 중
+        self.solve(self.assign(progress=['A4']))
+        self.assertEqual(self.preview((1, 'A')), ['A8'])
+
+    def test_바꿀_수_있는_문제는_아직_내지_않은_것이다(self):
+        self.assign(progress=['A0', 'A5'])
+        self.assertEqual(self.candidates('progress'), ['A1', 'A2', 'A3', 'A4', 'A6', 'A7', 'A8', 'A9'])
 
     def test_유형마다_낸_문제와_상태를_센다(self):
         _create_problem('숨긴 문제', problem_subtype='A', is_quizable=False)
@@ -461,6 +489,7 @@ class TeachingTests(TestCase):
             self.call(self.api, 'get', f'teacher/{path}', code=403)
         self.call(self.api, 'delete', f'teacher/homework/{session.homework.id}', code=403)
         self.call(self.api, 'post', f'teacher/students/{self.student.id}/homework', {}, 403)
+        self.call(self.api, 'post', f'teacher/students/{self.student.id}/preview', {}, 403)
         other = APIClient()
         other.force_authenticate(User.objects.create_user('other'))
         self.call(other, 'post', f'quiz/sessions/{session.id}/draft', {'problem_id': 'A0', 'user_answer': '①'}, 404)
