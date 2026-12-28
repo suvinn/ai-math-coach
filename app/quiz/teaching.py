@@ -187,19 +187,20 @@ def pick_progress(user, chapter_major, chapter_middle, subtypes, count, exclude=
     groups = {}
     for p in rows:
         if not subtypes or p.problem_subtype in subtypes:
-            group = groups.setdefault(p.problem_subtype, {'step': 0, 'left': []})
+            group = groups.setdefault(p.problem_subtype, {'step': 0, 'now': 0, 'left': []})
             if p.id in used:
                 group['step'] += 1
             else:
                 group['left'].append(p)
     picked = []
     while len(picked) < count and any(g['left'] for g in groups.values()):
-        # 덜 낸 유형부터 낸다. 같으면 교과서 순서다.
-        group = min((g for g in groups.values() if g['left']), key=lambda g: g['step'])
+        # 이번 숙제에서 유형을 한 바퀴씩 돌고, 그 안에서는 지금까지 덜 낸 유형부터 낸다. 같으면 교과서 순서다.
+        group = min((g for g in groups.values() if g['left']), key=lambda g: (g['now'], g['step']))
         want = DIFFICULTY_ORDER[group['step'] % len(DIFFICULTY_ORDER)]
         problem = next((p for p in group['left'] if p.difficulty == want), group['left'][0])
         group['left'].remove(problem)
         group['step'] += 1
+        group['now'] += 1
         picked.append(problem)
     order = list(groups)
     return sorted(picked, key=lambda p: order.index(p.problem_subtype))

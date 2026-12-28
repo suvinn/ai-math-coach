@@ -296,6 +296,17 @@ class TeachingTests(TestCase):
         self.assign(progress=self.progress(16))
         self.assign(400, progress=self.progress(1))
 
+    def test_문제_수를_정해_유형_16개를_한_번씩_낸다(self):
+        names = [f'유형{i:02d}' for i in range(16)]
+        for name in names:
+            for i, difficulty in enumerate('하중'):
+                _create_problem(f'{name}-{i}', problem_subtype=name, difficulty=difficulty)
+        self.assign(progress=self.progress(1, names[3:4]))   # 이미 더 낸 유형이 있어도 빠지지 않는다
+        session = self.assign(progress=self.progress(16, names))
+        self.assertEqual(sorted(session.session_problems.values_list('problem__problem_subtype', flat=True)), names)
+        self.assertEqual(len(self.ids(self.assign(progress=self.progress(50)))), 35)   # 남은 새 문제까지만 낸다
+        self.assign(400, progress=self.progress(51))
+
     def test_유형마다_낸_문제와_상태를_센다(self):
         _create_problem('숨긴 문제', problem_subtype='A', is_quizable=False)
         self.solve(self.assign(progress=self.progress(2, ['A'])), wrong=[0])

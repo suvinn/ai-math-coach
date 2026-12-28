@@ -81,7 +81,7 @@ class ProgressSerializer(serializers.Serializer):
     chapter_major  = serializers.CharField(max_length=50)
     chapter_middle = serializers.CharField(max_length=50)
     subtypes       = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=50)
-    count          = serializers.IntegerField(min_value=1, max_value=30)
+    count          = serializers.IntegerField(min_value=1, max_value=50)   # HomeworkNewView.vue의 MAX_COUNT와 같다
 
 
 class ExtraSerializer(serializers.Serializer):

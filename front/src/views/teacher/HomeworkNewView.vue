@@ -21,7 +21,7 @@ const dueDate  = ref(isoDay(3))
 const extras   = ref([])     // 보충·확인 유형. shown은 읽어 볼 문제, rest는 바꿔 볼 문제, picked는 내기로 한 문제 번호
 const unitIdx  = ref(0)
 const subtypes = ref([])     // 비어 있으면 단원 전체
-const count    = ref(10)     // 진도 문제 수. 0이면 내지 않는다
+const typed    = ref(null)   // 직접 정한 진도 문제 수. null이면 고른 유형마다 하나씩 낸다
 
 onMounted(async () => {
   try {
@@ -36,9 +36,24 @@ onMounted(async () => {
   }
 })
 
-const unit = computed(() => student.value.units[unitIdx.value])
+const unit = computed(() => student.value?.units[unitIdx.value])
 const pickedCount = computed(() => extras.value.reduce((sum, e) => sum + e.picked.length, 0))
 const total = computed(() => count.value + pickedCount.value)
+
+const MAX_COUNT = 50   // 서버의 ProgressSerializer와 같다
+const chosen = computed(() => unit.value?.subtypes.filter((s) => !subtypes.value.length || subtypes.value.includes(s.problem_subtype)) ?? [])
+const limit = computed(() => Math.min(MAX_COUNT, chosen.value.reduce((sum, s) => sum + s.total - s.given, 0)))   // 낼 수 있는 새 문제 수
+const perType = computed(() => Math.min(chosen.value.filter((s) => s.total > s.given).length, limit.value))   // 새 문제가 남은 유형 수
+/** 진도 문제 수. 0이면 내지 않는다. */
+const count = computed(() => typed.value === null ? perType.value : Math.min(typed.value, limit.value))
+
+function setCount(value) {
+  typed.value = Math.min(limit.value, Math.max(0, Math.trunc(Number(value)) || 0))
+}
+function onCountInput(event) {
+  setCount(event.target.value)
+  event.target.value = count.value   // 범위를 넘게 적으면 칸의 숫자도 되돌린다
+}
 
 function toggle(list, value) {
   const i = list.indexOf(value)
@@ -134,19 +149,25 @@ async function submit() {
         </div>
       </template>
 
-      <h2 class="section-title">진도 문제 수</h2>
-      <div class="counts block" role="radiogroup" aria-label="진도 문제 수">
-        <button v-for="n in [0, 5, 10, 15]" :key="n" class="pick" role="radio" :aria-checked="count === n" @click="count = n">
-          {{ n || '없음' }}
-        </button>
-      </div>
-
-      <template v-if="count && unit">
+      <template v-if="unit">
         <h2 class="section-title">진도 단원</h2>
         <select v-model="unitIdx" class="input block" aria-label="진도 단원" @change="subtypes = []">
           <option v-for="(u, i) in student.units" :key="u.chapter_middle" :value="i">{{ chapterName(u.chapter_middle) }}</option>
         </select>
 
+        <h2 class="section-title">진도 문제 수 <span class="hint">덜 낸 유형부터 골고루 나가요</span></h2>
+        <div class="counts">
+          <button class="pick" aria-label="한 문제 줄이기" :disabled="!count" @click="setCount(count - 1)">−</button>
+          <input class="input" type="number" inputmode="numeric" min="0" :max="limit" aria-label="진도 문제 수" :value="count" @focus="$event.target.select()" @change="onCountInput" />
+          <button class="pick" aria-label="한 문제 늘리기" :disabled="count >= limit" @click="setCount(count + 1)">+</button>
+        </div>
+        <div class="presets block">
+          <button class="pick" :aria-pressed="typed === null" @click="typed = null">유형마다 하나씩 · {{ perType }}문제</button>
+          <button class="pick" :aria-pressed="typed === 0" @click="typed = 0">진도 없음</button>
+        </div>
+      </template>
+
+      <template v-if="unit && typed !== 0">
         <h2 class="section-title">배운 유형 <span class="hint">고르지 않으면 단원 전체에서 내요</span></h2>
         <div class="picks">
           <button
@@ -175,8 +196,13 @@ async function submit() {
 .pick small, .extra-head small { font: var(--weight-regular) 13px/1.5 var(--font-sans); color: var(--label-alternative); }
 .pick--row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pick--row small { flex: none; }
-.counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.counts .pick { padding: 10px 0; text-align: center; }
+.counts { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+.counts .pick { padding: 10px 0; font-size: 20px; text-align: center; }
+.counts .pick:disabled { opacity: .4; cursor: default; }
+.counts .input { text-align: center; font-weight: var(--weight-semibold); appearance: textfield; }
+.counts .input::-webkit-inner-spin-button { appearance: none; }
+.presets { display: grid; grid-template-columns: 1.7fr 1fr; gap: 8px; margin-top: 8px; }
+.presets .pick { padding: 10px 6px; text-align: center; }
 .hint { font-weight: var(--weight-regular); color: var(--label-assistive); }
 
 .extra { border: 1px solid var(--line-normal-normal); border-radius: 12px; }
