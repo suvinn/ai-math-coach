@@ -55,7 +55,7 @@ async function onRegister() {
   <AuthShell :toast="toast">
     <form class="stack-16" @submit.prevent="onRegister">
       <WdsField v-if="needsCode" v-model="signupCode" label="초대 코드" placeholder="선생님께 받은 코드" />
-      <WdsField v-model="name" label="별명" placeholder="이름 대신 별명을 써 주세요" />
+      <WdsField v-model="name" label="이름" placeholder="이름을 써 주세요" autocomplete="name" />
       <WdsField v-model="username" label="아이디" autocomplete="username" />
       <WdsField v-model="password" label="비밀번호" type="password" autocomplete="new-password" />
       <WdsField v-model="passwordConfirm" label="비밀번호 확인" type="password" autocomplete="new-password" />
