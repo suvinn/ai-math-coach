@@ -265,8 +265,15 @@ class TeachingTests(TestCase):
         rows = [u if isinstance(u, dict) else {'count': u[0], 'subtypes': list(u[1])} for u in units]
         rows = [{'chapter_major': '부등식', 'chapter_middle': '일차부등식', **r} for r in rows]
         data = self.call(self.teacher, 'post', f'teacher/students/{self.student.id}/preview',
-                         {'units': rows, 'difficulty': 'auto', **body}, code)
-        return data and [p['id'] for p in data]
+                         {'units': rows, 'ratio': self.ratio(100, 0, 0), **body}, code)
+        self.drawn = data
+        return data and [p['id'] for p in data['problems']]
+
+    def ratio(self, *percents):
+        return dict(zip('하중상', percents))
+
+    def reasons(self):
+        return [p['reason'] for p in self.drawn['problems']]
 
     def progress(self, count, subtypes=('A', 'B')):
         return self.preview((count, subtypes))
@@ -301,9 +308,30 @@ class TeachingTests(TestCase):
         self.assertEqual(self.progress(3), ['A0', 'A1', 'B0'])
         self.assertEqual(self.progress(3), ['A0', 'A1', 'B0'])   # 뽑아 보기만 해서는 저장되지 않는다
         self.assign(progress=self.progress(3))
-        self.assertEqual(self.progress(1), ['B1'])               # 덜 낸 유형이 먼저다
+        self.assertEqual(self.progress(1), ['B1'])               # 진도로 덜 낸 유형이 먼저다
+        self.assertEqual(self.reasons(), ['waiting'])
         self.assertEqual(self.preview((1, 'A'), exclude=['A2']), ['A3'])
         self.assertEqual(len(self.progress(50)), 17)             # 새 문제가 있는 만큼만 준다
+
+    def test_안_푼_유형을_먼저_다_풀었으면_틀린_유형부터_뽑는다(self):
+        for name in 'CD':
+            for i in range(4):
+                _create_problem(f'{name}{i}', problem_subtype=name)
+        self.assertEqual(self.progress(2, 'ABCD'), ['A0', 'B0'])   # 단원에 놓인 순서대로
+        self.solve(self.assign(progress=['A0', 'B0', 'C0']), wrong=[1, 2])
+        self.assertEqual(self.progress(1, 'ABCD'), ['D0'])         # 틀린 유형보다 안 푼 유형이 먼저다
+        self.assertEqual(self.reasons(), ['new'])
+        self.solve(self.assign(progress=['D0', 'C1']), wrong=[1])
+        self.assertEqual(self.progress(1, 'ABCD'), ['C2'])         # C는 두 번, B는 한 번 틀렸다
+        self.assertEqual(self.progress(3, 'ABCD'), ['A1', 'B1', 'C2'])
+        self.assertEqual(self.reasons(), ['solved', 'wrong', 'wrong'])
+        self.assign(progress=['C2'])                               # 아직 제출하지 않은 숙제에 있는 유형은 미룬다
+        self.assertEqual(self.progress(1, 'ABCD'), ['B1'])
+
+    def test_보충으로_낸_문제_때문에_진도에서_밀리지_않는다(self):
+        self.solve(self.assign(progress=['A0', 'B0', 'B1']), wrong=[0])
+        self.solve(self.assign(extras=[{'purpose': 'support', 'problem_ids': ['A1', 'A2', 'A3']}]))
+        self.assertEqual(self.progress(1), ['A4'])   # 진도로는 A를 한 번, B를 두 번 냈다
 
     def test_여러_소단원을_한_숙제로_내고_정한_문제가_그대로_나간다(self):
         for i, difficulty in enumerate('하중상'):
@@ -316,20 +344,37 @@ class TeachingTests(TestCase):
         self.assertEqual(Homework.objects.count(), 1)
         for bad in ([(1, 'A'), (1, 'B')], [(51, 'A')], [(0, 'A')], [(1, '')], []):   # 소단원 두 번, 너무 많음, 0개, 유형 없음
             self.preview(*bad, code=400)
-        self.preview((1, 'A'), difficulty='최상', code=400)
+        for bad in ({}, {'하': 100}, self.ratio(50, 40, 20), self.ratio(-10, 100, 10), {**self.ratio(50, 50, 0), '최상': 0}):
+            self.preview((1, 'A'), ratio=bad, code=400)
 
-    def test_난이도를_고르면_그_난이도로_모자라면_가까운_것으로_뽑는다(self):
-        self.assertEqual(self.preview((2, 'A'), difficulty='중'), ['A4', 'A5'])
-        self.assertEqual(self.preview((3, 'A'), difficulty='상'), ['A8', 'A9', 'A4'])
+    def levels(self, *units, **body):
+        self.preview(*units, **body)
+        return ''.join(p['difficulty'] for p in self.drawn['problems'])
 
-    def test_자동_난이도는_맞히면_어렵게_틀리면_쉽게_낸다(self):
-        self.assertEqual(self.preview((5, 'A')), ['A0', 'A1', 'A4', 'A5', 'A8'])   # 두 문제마다 한 단계
+    def test_비율대로_난이도를_섞는다(self):
+        for count, expected in ((1, '중'), (3, '하중상'), (5, '하하중중상'), (10, '하하하중중중중중상상')):
+            for names in ('AB', 'BA') if count > 5 else ('A', 'AB'):
+                self.assertEqual(sorted(self.levels((count, names), ratio=self.ratio(30, 50, 20))), sorted(expected))
+        self.assertEqual(self.drawn['wanted'], self.ratio(3, 5, 2))
+        # 한 유형 안에서는 쉬운 문제부터 나오고, 여러 소단원에 난이도가 고루 들어간다.
+        self.assertEqual(self.levels((5, 'A'), ratio=self.ratio(30, 50, 20)), '하하중중상')
+        for i in range(10):
+            _create_problem(f'C{i}', chapter_middle='연립방정식', problem_subtype='C', difficulty='하하하하중중중중상상'[i])
+        other = {'chapter_middle': '연립방정식', 'subtypes': ['C'], 'count': 5}
+        self.assertEqual(self.levels((5, 'A'), other, ratio=self.ratio(40, 40, 20)), '하하중중상하하중중상')
+
+    def test_난이도가_모자라면_가까운_것으로_채운다(self):
+        self.assertEqual(self.preview((3, 'A'), ratio=self.ratio(0, 0, 100)), ['A4', 'A8', 'A9'])
+        self.assertEqual(self.drawn['wanted'], self.ratio(0, 0, 3))
+        self.assertEqual(self.levels((10, 'A'), ratio=self.ratio(100, 0, 0)), '하하하하중중중중상상')
+
+    def test_맞힌_유형에_어려운_문제를_틀린_유형에_쉬운_문제를_준다(self):
+        half = self.ratio(50, 50, 0)
+        self.assertEqual(self.levels((2, 'AB'), ratio=half), '하중')   # 둘 다 처음이면 뒤쪽 유형이 어렵다
         self.solve(self.assign(progress=['A0', 'B4']), wrong=[1])
-        self.assertEqual(self.progress(2), ['A4', 'B0'])     # 맞힌 A는 하 → 중, 틀린 B는 중 → 하
+        self.assertEqual(self.levels((2, 'AB'), ratio=half), '중하')   # 맞힌 A에 중, 틀린 B에 하
         self.mark(QuizSession.objects.get(), 'calc')
-        self.assertEqual(self.progress(2), ['A4', 'B5'])     # 실수로 틀렸으면 그대로 중
-        self.solve(self.assign(progress=['A4']))
-        self.assertEqual(self.preview((1, 'A')), ['A8'])
+        self.assertEqual(self.levels((2, 'AB'), ratio=half), '하중')   # 실수였으면 중을 풀던 B가 더 준비됐다
 
     def test_바꿀_수_있는_문제는_아직_내지_않은_것이다(self):
         self.assign(progress=['A0', 'A5'])

@@ -90,9 +90,9 @@ class UnitPickSerializer(serializers.Serializer):
 
 
 class PreviewSerializer(serializers.Serializer):
-    units      = UnitPickSerializer(many=True, allow_empty=False, max_length=20)
-    difficulty = serializers.ChoiceField(['auto', *LEVELS])
-    exclude    = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=200)
+    units   = UnitPickSerializer(many=True, allow_empty=False, max_length=20)
+    ratio   = serializers.DictField(child=serializers.IntegerField(min_value=0, max_value=100))
+    exclude = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=200)
 
     def validate_units(self, units):
         if len({(u['chapter_major'], u['chapter_middle']) for u in units}) != len(units):
@@ -100,6 +100,11 @@ class PreviewSerializer(serializers.Serializer):
         if sum(u['count'] for u in units) > MAX_PROGRESS:
             raise serializers.ValidationError('문제가 너무 많다')
         return units
+
+    def validate_ratio(self, ratio):
+        if set(ratio) != set(LEVELS) or sum(ratio.values()) != 100:
+            raise serializers.ValidationError('하, 중, 상의 합이 100이어야 한다')
+        return ratio
 
 
 class ExtraSerializer(serializers.Serializer):
@@ -123,13 +128,14 @@ def problem_card(p):
 
 
 class PreviewView(TeacherView):
-    """정한 범위와 난이도로 진도 문제를 뽑아 보여 준다. 저장하지 않는다."""
+    """정한 범위와 난이도 비율로 진도 문제를 뽑아 보여 준다. 저장하지 않는다."""
 
     def post(self, request, student_id):
         data = PreviewSerializer(data=request.data)
         if not data.is_valid():
-            return error('범위와 문제 수를 다시 확인해 주세요.')
-        return ok([problem_card(p) for p in pick_progress(self.student(student_id), **data.validated_data)])
+            return error('범위와 문제 수, 난이도 비율을 다시 확인해 주세요.')
+        picked, wanted = pick_progress(self.student(student_id), **data.validated_data)
+        return ok({'problems': [{**problem_card(p), 'reason': reason} for p, reason in picked], 'wanted': wanted})
 
 
 class CandidateView(TeacherView):
