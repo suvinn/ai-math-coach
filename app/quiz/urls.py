@@ -24,6 +24,7 @@ urlpatterns = [
     path('teacher/students',                           teacher.StudentListView.as_view()),
     path('teacher/students/<int:student_id>',          teacher.StudentDetailView.as_view()),
     path('teacher/students/<int:student_id>/candidates', teacher.CandidateView.as_view()),
+    path('teacher/students/<int:student_id>/preview',  teacher.PreviewView.as_view()),
     path('teacher/results/<int:result_id>',            teacher.MistakeTypeView.as_view()),
     path('teacher/students/<int:student_id>/homework', teacher.HomeworkCreateView.as_view()),
     path('teacher/students/<int:student_id>/goals',    teacher.GoalCreateView.as_view()),

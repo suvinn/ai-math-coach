@@ -10,7 +10,9 @@ from rest_framework.views import APIView
 
 from .figures import figure_fields
 from .models import Homework, Problem, SessionProblem, SessionResult, StudyReport, UnitGoal
-from .teaching import EXTRA, candidates, create_homework, report_data, suggestions, unit_list
+from .teaching import (
+    EXTRA, LEVELS, candidates, create_homework, new_problems, pick_progress, report_data, suggestions, unit_list,
+)
 
 User = get_user_model()
 
@@ -77,11 +79,27 @@ class StudentDetailView(TeacherView):
         })
 
 
-class ProgressSerializer(serializers.Serializer):
+MAX_PROGRESS = 50   # 한 숙제의 진도 문제 수. front/src/utils/homework.js의 MAX_COUNT와 같다
+
+
+class UnitPickSerializer(serializers.Serializer):
     chapter_major  = serializers.CharField(max_length=50)
     chapter_middle = serializers.CharField(max_length=50)
-    subtypes       = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=50)
-    count          = serializers.IntegerField(min_value=1, max_value=50)   # HomeworkNewView.vue의 MAX_COUNT와 같다
+    subtypes       = serializers.ListField(child=serializers.CharField(max_length=100), allow_empty=False, max_length=50)
+    count          = serializers.IntegerField(min_value=1, max_value=MAX_PROGRESS)
+
+
+class PreviewSerializer(serializers.Serializer):
+    units      = UnitPickSerializer(many=True, allow_empty=False, max_length=20)
+    difficulty = serializers.ChoiceField(['auto', *LEVELS])
+    exclude    = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=200)
+
+    def validate_units(self, units):
+        if len({(u['chapter_major'], u['chapter_middle']) for u in units}) != len(units):
+            raise serializers.ValidationError('같은 소단원이 두 번 있다')
+        if sum(u['count'] for u in units) > MAX_PROGRESS:
+            raise serializers.ValidationError('문제가 너무 많다')
+        return units
 
 
 class ExtraSerializer(serializers.Serializer):
@@ -91,28 +109,42 @@ class ExtraSerializer(serializers.Serializer):
 
 class HomeworkSerializer(serializers.Serializer):
     due_date = serializers.DateField()
-    progress = ProgressSerializer(required=False, allow_null=True)
+    progress = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=MAX_PROGRESS)
     extras   = ExtraSerializer(many=True, required=False, max_length=20)
 
 
+def problem_card(p):
+    """선생님이 내기 전에 읽어 보는 문제"""
+    return {
+        'id': p.id, 'chapter_middle': p.chapter_middle, 'problem_subtype': p.problem_subtype, 'difficulty': p.difficulty,
+        'question_text': p.question_text, 'question_with_options': p.question_with_options,
+        'answer': p.answer, 'explanation': p.explanation, **figure_fields(p),
+    }
+
+
+class PreviewView(TeacherView):
+    """정한 범위와 난이도로 진도 문제를 뽑아 보여 준다. 저장하지 않는다."""
+
+    def post(self, request, student_id):
+        data = PreviewSerializer(data=request.data)
+        if not data.is_valid():
+            return error('범위와 문제 수를 다시 확인해 주세요.')
+        return ok([problem_card(p) for p in pick_progress(self.student(student_id), **data.validated_data)])
+
+
 class CandidateView(TeacherView):
-    """보충으로 낼 수 있는 새 문제. 선생님이 읽어 보고 고른 것만 숙제에 넣는다."""
+    """한 유형에서 낼 수 있는 새 문제. 보충과 확인은 권하는 순서로 준다."""
 
     def get(self, request, student_id):
-        purpose = request.query_params.get('purpose')
-        if purpose not in EXTRA:
-            return error('보충인지 확인인지 정해 주세요.')
-        problems = candidates(
-            self.student(student_id), request.query_params.get('chapter_middle'),
-            request.query_params.get('problem_subtype'), purpose)
-        return ok([
-            {
-                'id': p.id, 'difficulty': p.difficulty, 'question_text': p.question_text,
-                'question_with_options': p.question_with_options, 'answer': p.answer, 'explanation': p.explanation,
-                **figure_fields(p),
-            }
-            for p in problems
-        ])
+        params, student = request.query_params, self.student(student_id)
+        middle, subtype, purpose = params.get('chapter_middle'), params.get('problem_subtype'), params.get('purpose')
+        if purpose == 'progress':
+            problems = new_problems(student, middle, subtype)
+        elif purpose in EXTRA:
+            problems = candidates(student, middle, subtype, purpose)
+        else:
+            return error('진도인지 보충인지 확인인지 정해 주세요.')
+        return ok([problem_card(p) for p in problems])
 
 
 class HomeworkCreateView(TeacherView):
@@ -125,7 +157,7 @@ class HomeworkCreateView(TeacherView):
         except ValueError:
             return error('이미 낸 문제가 들어 있어요. 화면을 새로 열어 다시 골라 주세요.')
         if homework is None:
-            return error('고른 범위에 새 문제가 없어요.')
+            return error('낼 문제를 골라 주세요.')
         return ok({'id': homework.id}, status.HTTP_201_CREATED)
 
 

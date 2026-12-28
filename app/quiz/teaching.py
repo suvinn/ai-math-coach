@@ -23,8 +23,7 @@ CHECK_COUNT     = 2
 CHECK_WAIT_DAYS = 5   # 보충한 직후가 아니라 다음 주 숙제에서 확인한다
 EXTRA           = ('support', 'check')
 
-# 한 유형(하 4, 중 4, 상 2)을 진도 숙제로 내는 순서
-DIFFICULTY_ORDER = ['하', '중', '하', '중', '상', '하', '중', '하', '중', '상']
+LEVELS          = ['하', '중', '상']
 
 
 def solved_ids(user):
@@ -179,31 +178,57 @@ def unit_list(user):
     return [{**unit, 'subtypes': list(unit['subtypes'].values())} for unit in units.values()]
 
 
-def pick_progress(user, chapter_major, chapter_middle, subtypes, count, exclude=()):
-    """진도 문제: 고른 유형을 돌아가며 하나씩, 쉬운 것과 보통을 섞어 뽑는다."""
-    used = used_ids(user) | set(exclude)
-    rows = Problem.objects.filter(
-        chapter_major=chapter_major, chapter_middle=chapter_middle, is_quizable=True).order_by('id')
-    groups = {}
-    for p in rows:
-        if not subtypes or p.problem_subtype in subtypes:
-            group = groups.setdefault(p.problem_subtype, {'step': 0, 'now': 0, 'left': []})
+def start_levels(user):
+    """유형마다 '자동' 난이도가 시작하는 곳(LEVELS의 번호). 마지막에 푼 새 문제를 맞혔으면 한 단계 어렵게,
+    틀렸으면 한 단계 쉽게, 실수로 틀렸으면 그대로 낸다. 푼 적 없는 유형은 여기에 없고 '하'부터 낸다."""
+    levels = {}
+    for t in first_tries(user):
+        level = LEVELS.index(t['problem'].difficulty)
+        if t['is_correct']:
+            level = min(level + 1, len(LEVELS) - 1)
+        elif t['cause'] not in CARELESS:
+            level = max(level - 1, 0)
+        levels[(t['problem'].chapter_middle, t['problem'].problem_subtype)] = level
+    return levels
+
+
+def pick_progress(user, units, difficulty='auto', exclude=()):
+    """선생님이 내기 전에 읽어 볼 진도 문제를 뽑는다. 새 문제가 모자라면 있는 만큼만 준다.
+    units: [{chapter_major, chapter_middle, subtypes, count}]. 고른 유형을 한 바퀴씩 돌고, 지금까지 덜 낸 유형이 먼저다.
+    자동 난이도는 같은 유형을 여러 개 내면 두 문제마다 한 단계씩 올린다. 원하는 난이도가 없으면 가장 가까운 것을 준다."""
+    used, starts, picked = used_ids(user), start_levels(user), []
+    for unit in units:
+        groups = {}
+        for p in Problem.objects.filter(
+                chapter_major=unit['chapter_major'], chapter_middle=unit['chapter_middle'],
+                problem_subtype__in=unit['subtypes'], is_quizable=True).order_by('id'):
+            group = groups.setdefault(p.problem_subtype, {'given': 0, 'picked': [], 'left': []})
             if p.id in used:
-                group['step'] += 1
-            else:
+                group['given'] += 1
+            elif p.id not in exclude:
                 group['left'].append(p)
-    picked = []
-    while len(picked) < count and any(g['left'] for g in groups.values()):
-        # 이번 숙제에서 유형을 한 바퀴씩 돌고, 그 안에서는 지금까지 덜 낸 유형부터 낸다. 같으면 교과서 순서다.
-        group = min((g for g in groups.values() if g['left']), key=lambda g: (g['now'], g['step']))
-        want = DIFFICULTY_ORDER[group['step'] % len(DIFFICULTY_ORDER)]
-        problem = next((p for p in group['left'] if p.difficulty == want), group['left'][0])
-        group['left'].remove(problem)
-        group['step'] += 1
-        group['now'] += 1
-        picked.append(problem)
-    order = list(groups)
-    return sorted(picked, key=lambda p: order.index(p.problem_subtype))
+        for _ in range(unit['count']):
+            open_groups = [(name, g) for name, g in groups.items() if g['left']]
+            if not open_groups:
+                break
+            name, group = min(open_groups, key=lambda item: (len(item[1]['picked']), item[1]['given']))
+            if difficulty == 'auto':
+                want = starts.get((unit['chapter_middle'], name), 0) + len(group['picked']) // 2
+            else:
+                want = LEVELS.index(difficulty)
+            want = min(want, len(LEVELS) - 1)
+            problem = min(group['left'], key=lambda p: abs(LEVELS.index(p.difficulty) - want))
+            group['left'].remove(problem)
+            group['picked'].append(problem)
+        picked += [p for group in groups.values() for p in group['picked']]
+    return picked
+
+
+def new_problems(user, chapter_middle, problem_subtype):
+    """한 유형에서 아직 내지 않은 문제. 뽑힌 진도 문제를 다른 것으로 바꿀 때 쓴다."""
+    return list(Problem.objects.filter(
+        chapter_middle=chapter_middle, problem_subtype=problem_subtype, is_quizable=True,
+    ).exclude(id__in=used_ids(user)).order_by('id'))
 
 
 def candidates(user, chapter_middle, problem_subtype, purpose):
@@ -228,32 +253,26 @@ def candidates(user, chapter_middle, problem_subtype, purpose):
 
 
 @transaction.atomic
-def create_homework(user, due_date, progress=None, extras=()):
-    """progress: {chapter_major, chapter_middle, subtypes, count}
-    extras: 선생님이 보고 고른 보충(확인) 문제 [{purpose, problem_ids}]
+def create_homework(user, due_date, progress=(), extras=()):
+    """선생님이 읽어 보고 정한 문제를 그대로 낸다.
+    progress: 진도 문제 번호. extras: 보충(확인) 문제 [{purpose, problem_ids}]
     낼 문제가 없으면 None, 고른 문제를 이미 냈으면 ValueError"""
     # 두 번 눌러도 같은 문제가 두 숙제에 들어가지 않게 한 학생의 숙제는 차례로 만든다.
     type(user).objects.select_for_update().get(pk=user.pk)
-    chosen = [i for extra in extras for i in extra['problem_ids']]
-    problems = Problem.objects.filter(is_quizable=True).exclude(id__in=used_ids(user)).in_bulk(chosen)
+    chosen = [(i, 'progress') for i in progress] + [(i, extra['purpose']) for extra in extras for i in extra['problem_ids']]
+    problems = Problem.objects.filter(is_quizable=True).exclude(id__in=used_ids(user)).in_bulk([i for i, _ in chosen])
     if len(problems) != len(chosen):
         raise ValueError('이미 냈거나 낼 수 없는 문제')
-    items = []
-    if progress:
-        items = [(p, 'progress') for p in pick_progress(
-            user, progress['chapter_major'], progress['chapter_middle'],
-            progress.get('subtypes'), progress['count'], chosen)]
-    items += [(problems[i], extra['purpose']) for extra in extras for i in extra['problem_ids']]
-    if not items:
+    if not chosen:
         return None
-    first = items[0][0]
+    first = problems[chosen[0][0]]
     session = QuizSession.objects.create(
         user=user, chapter_major=first.chapter_major, chapter_middle=first.chapter_middle, chapter_minor='',
-        problem_count=len(items), session_type='homework',
+        problem_count=len(chosen), session_type='homework',
     )
     SessionProblem.objects.bulk_create(
-        SessionProblem(session=session, problem=p, order_index=i, purpose=purpose)
-        for i, (p, purpose) in enumerate(items, start=1)
+        SessionProblem(session=session, problem=problems[problem_id], order_index=i, purpose=purpose)
+        for i, (problem_id, purpose) in enumerate(chosen, start=1)
     )
     return Homework.objects.create(session=session, due_date=due_date)
 
