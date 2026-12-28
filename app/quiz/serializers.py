@@ -53,6 +53,8 @@ class ProblemPublicSerializer(serializers.ModelSerializer):
             "question_image_bbox",
             "option_type",
             "assets",
+            "figure",
+            "option_figures",
             "is_multi_answer",
         ]
 

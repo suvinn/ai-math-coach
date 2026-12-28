@@ -192,7 +192,9 @@ dd { margin: 0; }
   .weak { padding: 9px 0; }
   .head p { display: inline-block; margin-right: 10px; }
   .sheet { break-before: page; margin-top: 0; }
-  .work { height: 82mm; }   /* 한 쪽에 두 문제 */
+  /* 한 쪽에 두 문제. 그림이 있으면 그만큼 풀이 칸이 줄어든다. */
+  .sheet article { display: flex; flex-direction: column; min-height: 122mm; box-sizing: border-box; }
+  .work { flex: 1 0 34mm; height: auto; }
 }
 </style>
 

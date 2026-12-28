@@ -7,6 +7,8 @@ import { useRouter } from 'vue-router'
 import { useQuizStore } from '@/stores/quiz'
 import { useToast } from '@/composables/useToast'
 import FocusShell from '@/components/common/FocusShell.vue'
+import OptionText from '@/components/quiz/OptionText.vue'
+import ProblemFigure from '@/components/quiz/ProblemFigure.vue'
 import QuizStem from '@/components/quiz/QuizStem.vue'
 import OptionsBox from '@/components/common/OptionsBox.vue'
 import QuizOption from '@/components/common/QuizOption.vue'
@@ -195,6 +197,7 @@ function goChat() {
       </div>
 
       <QuizStem :q="currentProblem" />
+      <ProblemFigure v-if="currentProblem.figure" :svg="currentProblem.figure" />
 
       <div v-if="currentProblem.assets?.length" class="play-assets">
         <div v-for="(asset, i) in currentProblem.assets" :key="i" class="play-asset">
@@ -217,7 +220,7 @@ function goChat() {
           :state="optionState(opt.label)"
           @click="selectOption(opt.label)"
         >
-          <InlineTex :text="opt.text" />
+          <OptionText :text="opt.text" :figure="currentProblem.option_figures?.[i]" />
         </QuizOption>
       </div>
 

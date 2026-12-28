@@ -90,7 +90,7 @@ pip install -r requirements.txt
 # 프로젝트 루트에 .env 작성: SECRET_KEY, OPENAI_KEY
 cd app
 python manage.py migrate
-python manage.py import_new_problems <문제 폴더>/1-01/problems.json <문제 폴더>/1-02/problems.json
+python manage.py import_new_problems <문제 폴더>/1-01/problems.json <문제 폴더>/1-02/problems.json  # 그림이 있으면 --figures <문제 폴더>/figures.json
 python manage.py build_vector_db      # 새 문제와 바뀐 문제만 임베딩 → DB (--check: 개수만 보기)
 python manage.py runserver            # http://localhost:8000
 

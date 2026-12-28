@@ -12,6 +12,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from .figures import figure_fields
 from .graph import similar_problem_ids
 from .models import Homework, Problem, QuizSession, SessionProblem, SessionResult
 
@@ -306,7 +307,7 @@ def report_data(report):
         'sheet': [
             {
                 'problem_subtype': sp.problem.problem_subtype, 'question_text': sp.problem.question_text,
-                'question_with_options': sp.problem.question_with_options,
+                'question_with_options': sp.problem.question_with_options, **figure_fields(sp.problem),
             }
             for sp in sheet
         ],

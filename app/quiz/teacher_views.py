@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .figures import figure_fields
 from .models import Homework, Problem, SessionProblem, SessionResult, StudyReport, UnitGoal
 from .teaching import EXTRA, candidates, create_homework, report_data, suggestions, unit_list
 
@@ -108,6 +109,7 @@ class CandidateView(TeacherView):
             {
                 'id': p.id, 'difficulty': p.difficulty, 'question_text': p.question_text,
                 'question_with_options': p.question_with_options, 'answer': p.answer, 'explanation': p.explanation,
+                **figure_fields(p),
             }
             for p in problems
         ])
@@ -138,7 +140,7 @@ class HomeworkDetailView(TeacherView):
             problems.append({
                 'order': sp.order_index, 'purpose': sp.purpose, 'chapter_middle': p.chapter_middle,
                 'problem_subtype': p.problem_subtype, 'difficulty': p.difficulty,
-                'question_text': p.question_text, 'question_with_options': p.question_with_options,
+                'question_text': p.question_text, 'question_with_options': p.question_with_options, **figure_fields(p),
                 'answer': p.answer, 'explanation': p.explanation,
                 'user_answer': r.student_answer if r else None,
                 'is_correct':  r.is_correct if r else None,

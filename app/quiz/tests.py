@@ -1,5 +1,8 @@
+import json
+import tempfile
 from datetime import timedelta
 from io import StringIO
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import MagicMock, patch
@@ -13,6 +16,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from .figures import check_svg
 from .graph import analyze_node, reveals_answer, similar_problem_ids
 from .models import (
     ApiUsage, ChatLog, Homework, Problem, ProblemEmbedding, QuizSession, SessionProblem, SessionResult, User,
@@ -732,3 +736,73 @@ class AdminTests(TestCase):
         ApiUsage.objects.create(user=student, purpose='chat', model='gpt-6-luna', input_tokens=1_000_000)
         self.assertContains(self.client.get('/admin/quiz/user/'), '$0.100')
         self.assertContains(self.client.get('/admin/quiz/apiusage/'), 'gpt-6-luna')
+
+
+SVG = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="#1f2430"/></svg>'
+
+
+class CheckSvgTests(SimpleTestCase):
+    def test_도형과_글자만_있으면_그대로_돌려준다(self):
+        self.assertEqual(check_svg(SVG), SVG)
+
+    def test_실행되거나_밖을_부르는_내용은_막는다(self):
+        for bad in (
+            '<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>',
+            '<svg viewBox="0 0 1 1" onload="alert(1)"/>',
+            '<svg viewBox="0 0 1 1"><image href="https://example.com/a.png"/></svg>',
+            '<svg viewBox="0 0 1 1"><rect fill="url(https://example.com/a)"/></svg>',
+            '<svg viewBox="0 0 1 1"><rect style="fill:red"/></svg>',
+            '<!DOCTYPE svg><svg viewBox="0 0 1 1"/>',
+            '<svg/>', '<p>글</p>', '<svg viewBox="0 0 1 1">',
+        ):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                check_svg(bad)
+
+
+class ProblemFigureTests(QuizApiTestCase):
+    OPTIONS = [{'text': '$x$', 'svg': SVG}] * 5
+
+    def import_problem(self, figures=None):
+        row = {
+            'id': 'F1', 'difficulty': '하', 'chapter_major': '부등식', 'chapter_middle': '일차부등식',
+            'chapter_minor': '풀이', 'problem_subtype': '수직선', 'question_text': '그림은?',
+            'question_with_options': '그림은? ① 1 ② 2 ③ 3 ④ 4 ⑤ 5', 'answer': '② 2', 'grading_answer': '②',
+            'is_multi_answer': False, 'explanation': '', 'hint': '', 'wrong_reasons': {}, 'answer_checked_by': 'code',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            problems, path = Path(folder, 'problems.json'), Path(folder, 'figures.json')
+            problems.write_text(json.dumps({'problems': [row]}), encoding='utf-8')
+            args = [str(problems)]
+            if figures is not None:
+                path.write_text(json.dumps(figures), encoding='utf-8')
+                args += ['--figures', str(path)]
+            call_command('import_new_problems', *args, stdout=StringIO())
+        return Problem.objects.get(id='F1')
+
+    def test_그림_파일대로_맞추고_파일이_없으면_그대로_둔다(self):
+        problem = self.import_problem({'F1': {'figure': SVG, 'option_figures': self.OPTIONS}})
+        self.assertEqual((problem.figure, problem.option_figures), (SVG, self.OPTIONS))
+        self.assertEqual(self.import_problem().figure, SVG)
+        problem = self.import_problem({})
+        self.assertEqual((problem.figure, problem.option_figures), ('', []))
+
+    def test_잘못된_그림이_있으면_아무것도_넣지_않는다(self):
+        for row in (
+            {'figure': '<svg viewBox="0 0 1 1" onload="x"/>', 'option_figures': []},
+            {'figure': '', 'option_figures': self.OPTIONS[:4]},
+        ):
+            with self.subTest(row), self.assertRaises(CommandError):
+                self.import_problem({'F1': row})
+        self.assertFalse(Problem.objects.filter(id='F1').exists())
+
+    def test_학생과_선생님_화면에_그림을_보낸다(self):
+        Problem.objects.update(figure=SVG, option_figures=self.OPTIONS)
+        homework = Homework.objects.create(session=self.session, due_date=timezone.localdate())
+        rows = self.client.get(f'/api/v1/quiz/sessions/{self.session.id}/problems').data['data']['problems']
+        self.client.force_authenticate(User.objects.create_user('teacher', password='test-only', is_staff=True))
+        rows = [*rows, *self.client.get(f'/api/v1/teacher/homework/{homework.id}').data['data']['problems']]
+        self.assertEqual([(r['figure'], r['option_figures']) for r in rows], [(SVG, self.OPTIONS)] * 2)
+
+    def test_챗봇이_읽는_글에는_그림이_없다(self):
+        self.problem.figure = SVG
+        self.assertNotIn('<svg', build_problem_text(self.problem))

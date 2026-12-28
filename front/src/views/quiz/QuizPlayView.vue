@@ -5,10 +5,11 @@ import { useRouter } from 'vue-router'
 import { useQuizStore } from '@/stores/quiz'
 import { useToast } from '@/composables/useToast'
 import FocusShell from '@/components/common/FocusShell.vue'
+import OptionText from '@/components/quiz/OptionText.vue'
+import ProblemFigure from '@/components/quiz/ProblemFigure.vue'
 import QuizStem from '@/components/quiz/QuizStem.vue'
 import OptionsBox from '@/components/common/OptionsBox.vue'
 import QuizOption from '@/components/common/QuizOption.vue'
-import InlineTex from '@/components/common/InlineTex.vue'
 import ConditionBox from '@/components/common/ConditionBox.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import WdsField from '@/components/common/WdsField.vue'
@@ -131,6 +132,7 @@ async function finish() {
       </div>
 
       <QuizStem :q="current" />
+      <ProblemFigure v-if="current.figure" :svg="current.figure" />
 
       <!-- 보기 중 일부가 이미지로 제공되는 경우 (option_type=mixed_with_image) -->
       <div v-if="current.assets && current.assets.length" class="play-assets">
@@ -156,7 +158,7 @@ async function finish() {
           :state="isSelected(opt.label) ? 'selected' : ''"
           @click="selectOption(opt.label)"
         >
-          <InlineTex :text="opt.text" />
+          <OptionText :text="opt.text" :figure="current.option_figures?.[i]" />
         </QuizOption>
       </div>
 
