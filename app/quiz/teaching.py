@@ -1,9 +1,10 @@
 """선생님이 숙제를 낼 때 쓰는 계산: 어느 유형을 보충할지, 어떤 문제를 낼지, 보고서에 무엇을 쓸지.
 
-처음 보는 문제를 하나라도 틀리면 그 유형을 보충한다. 선생님이 적은 틀린 이유에 따라 길이 다르다.
-    실수(계산, 잘못 읽음)       → 새 문제 2개 → 다 맞히면 끝, 틀리면 다시 보충
-    개념을 모름, 아직 확인 안 함 → 새 문제 3개 → 5일 뒤 새 문제 2개로 확인 → 다 맞히면 끝
-                                    └ 2개 이상 틀리면 바로 다시 보충
+처음 보는 문제를 하나라도 틀리면 수업에서 풀이하고, 그 유형을 새 문제 2개(하, 중)로 보충한다. 또 틀리면 다시 보충한다.
+다 맞힌 뒤에는 선생님이 적은 틀린 이유에 따라 길이 다르다.
+    실수(계산, 잘못 읽음)       → 끝
+    개념을 모름, 아직 확인 안 함 → 5일 뒤 새 문제 2개로 확인 → 다 맞히면 끝
+종이 시험에서 틀린 유형도 같은 보충으로 낸다. 시험의 틀린 이유는 앱에 없어서 개념을 모른 것으로 본다.
 API는 쓰지 않는다. 오답 설명은 문제에 미리 써 둔 것을 보여 준다.
 """
 from collections import Counter
@@ -17,8 +18,7 @@ from .graph import similar_problem_ids
 from .models import Homework, Problem, QuizSession, SessionProblem, SessionResult
 
 CARELESS        = ('calc', 'misread')   # 개념은 아는데 실수로 틀린 것
-CARELESS_COUNT  = 2
-CONCEPT_COUNT   = 3
+SUPPORT_LEVELS  = ['하', '중']           # 틀린 유형에 내는 보충 문제. front/src/utils/homework.js의 MISSED_COUNT와 개수가 같다
 CHECK_COUNT     = 2
 CHECK_WAIT_DAYS = 5   # 보충한 직후가 아니라 다음 주 숙제에서 확인한다
 EXTRA           = ('support', 'check')
@@ -98,10 +98,8 @@ def subtype_states(user, until=None):
         for (_, purpose), tries in s.pop('rounds').items():
             careless, wrong = is_careless(s['open']), len(wrong_of(tries))
             s['open'] += tries
-            if purpose == 'support' and not careless:
-                s['state'] = 'support' if wrong >= 2 else 'check'
-            elif purpose in EXTRA:
-                s['state'] = 'support' if wrong else 'done'
+            if purpose in EXTRA:
+                s['state'] = 'support' if wrong else 'done' if purpose == 'check' or careless else 'check'
             elif wrong and s['state'] in ('ok', 'done'):
                 s['state'] = 'support'
             else:
@@ -148,7 +146,7 @@ def suggestions(user):
         if s['state'] == 'check':
             count, ready_on = CHECK_COUNT, s['since'] + timedelta(days=CHECK_WAIT_DAYS)
         else:
-            count, ready_on = CARELESS_COUNT if is_careless(s['open']) else CONCEPT_COUNT, today
+            count, ready_on = len(SUPPORT_LEVELS), today
         rows.append({
             'chapter_major':   s['chapter_major'],
             'chapter_middle':  s['chapter_middle'],
@@ -245,7 +243,8 @@ def split_ratio(count, ratio):
 def pick_subtypes(user, unit, states, exclude):
     """소단원 하나에서 문제를 낼 유형을 고른다. 단원에 놓인 순서대로 돌려주고, 여러 번 낼 유형은 여러 번 들어 있다.
     안 푼 유형을 단원 순서대로 먼저, 다 풀었으면 많이 틀린 유형부터, 그다음은 진도로 덜 낸 유형부터 고른다.
-    한 유형을 두 번 내는 것은 고른 유형을 한 바퀴 돈 뒤이다. 보충으로 낸 문제는 덜 낸 유형을 셀 때 빼서 진도에서 밀리지 않게 한다."""
+    한 유형을 두 번 내는 것은 고른 유형을 한 바퀴 돈 뒤이다. 보충으로 낸 문제는 덜 낸 유형을 셀 때 빼서 진도에서 밀리지 않게 한다.
+    선생님이 시험에서 틀렸다고 표시한 유형(missed)은 먼저 2문제씩 잡고, 남은 문제 수를 다른 유형에 나눈다."""
     solved, used = solved_ids(user), used_ids(user)
     extra = set(SessionProblem.objects.filter(
         session__user=user, purpose__in=EXTRA).values_list('problem_id', flat=True))
@@ -254,7 +253,7 @@ def pick_subtypes(user, unit, states, exclude):
             chapter_major=unit['chapter_major'], chapter_middle=unit['chapter_middle'],
             problem_subtype__in=unit['subtypes'], is_quizable=True).order_by('id'):
         problems.setdefault(p.problem_subtype, []).append(p)
-    groups = []
+    groups, missed = [], unit.get('missed', ())
     for name, rows in problems.items():
         state, mine = states.get((unit['chapter_middle'], name)), {p.id for p in rows} & used
         if not mine:
@@ -263,6 +262,8 @@ def pick_subtypes(user, unit, states, exclude):
             reason = 'waiting'   # 아직 제출하지 않은 숙제에 있다
         else:
             reason = 'wrong' if state and state['state'] == 'support' else 'solved'
+        if name in missed:
+            reason = 'missed'
         groups.append({
             'reason': reason,
             'rank':   {'new': 0, 'wrong': 1}.get(reason, 2),
@@ -273,8 +274,13 @@ def pick_subtypes(user, unit, states, exclude):
             'times':  0,
             'picked': [],
         })
-    for _ in range(unit['count']):
-        ready = [g for g in groups if len(g['left']) > g['times']]
+    count = unit['count']
+    for g in groups:
+        if g['reason'] == 'missed':
+            g['times'] = min(len(SUPPORT_LEVELS), len(g['left']), count)
+            count -= g['times']
+    for _ in range(count):
+        ready = [g for g in groups if g['reason'] != 'missed' and len(g['left']) > g['times']]
         if not ready:
             break
         min(ready, key=lambda g: (g['times'], g['rank'], -g['wrong'], g['given']))['times'] += 1
@@ -283,19 +289,29 @@ def pick_subtypes(user, unit, states, exclude):
 
 def pick_progress(user, units, ratio, exclude=()):
     """선생님이 내기 전에 읽어 볼 진도 문제를 뽑는다. 새 문제가 모자라면 있는 만큼만 준다.
-    units: [{chapter_major, chapter_middle, subtypes, count}], ratio: 난이도별 비율 {하, 중, 상}, 합 100
-    돌려주는 것: [(문제, 뽑힌 이유)], 비율대로 나눈 난이도별 문제 수
-    비율은 숙제 전체에 맞춘다. 준비된 유형에 어려운 문제를 주고, 준비된 정도가 같으면 단원 뒤쪽 유형에 준다."""
+    units: [{chapter_major, chapter_middle, subtypes, count, missed}], ratio: 난이도별 비율 {하, 중, 상}, 합 100
+    돌려주는 것: [(문제, 뽑힌 이유)], 내려고 한 난이도별 문제 수
+    시험에서 틀린 유형(missed)은 하와 중을 1문제씩 내고, 비율은 나머지 문제 전체에 맞춘다. 준비된 유형에 어려운 문제를 주고, 준비된 정도가 같으면 단원 뒤쪽 유형에 준다."""
     states, slots = subtype_states(user), []
     for unit in units:
         chosen = pick_subtypes(user, unit, states, exclude)
         slots += [{'group': g, 'ready': (g['level'], (i + 0.5) / len(chosen))} for i, g in enumerate(chosen)]
-    wanted = split_ratio(len(slots), ratio)
+    wanted = split_ratio(sum(s['group']['reason'] != 'missed' for s in slots), ratio)
 
     def give(slot, problem):
         slot['group']['left'].remove(problem)
         slot['group']['picked'].append(problem)
         slot['filled'] = True
+
+    def nearest(slot, level):
+        return min(slot['group']['left'], key=lambda p: abs(LEVELS.index(p.difficulty) - level))
+
+    planned = Counter(wanted)
+    for slot in slots:
+        if slot['group']['reason'] == 'missed':
+            level = SUPPORT_LEVELS[len(slot['group']['picked'])]
+            planned[level] += 1
+            give(slot, nearest(slot, LEVELS.index(level)))
 
     order, missing = sorted(slots, key=lambda s: s['ready']), []
     for level, line in (('상', order[::-1]), ('하', order), ('중', order)):
@@ -310,11 +326,10 @@ def pick_progress(user, units, ratio, exclude=()):
     missing.sort(reverse=True)
     for slot in order:
         if 'filled' not in slot:
-            want = missing.pop()
-            give(slot, min(slot['group']['left'], key=lambda p: abs(LEVELS.index(p.difficulty) - want)))
+            give(slot, nearest(slot, missing.pop()))
     for slot in slots:   # 한 유형 안에서는 쉬운 문제부터 놓는다
         slot['group']['picked'].sort(key=lambda p: (LEVELS.index(p.difficulty), p.id))
-    return [(s['group']['picked'].pop(0), s['group']['reason']) for s in slots], wanted
+    return [(s['group']['picked'].pop(0), s['group']['reason']) for s in slots], dict(planned)
 
 
 def new_problems(user, chapter_middle, problem_subtype):
@@ -326,17 +341,12 @@ def new_problems(user, chapter_middle, problem_subtype):
 
 def candidates(user, chapter_middle, problem_subtype, purpose):
     """선생님이 보고 고를 보충(확인) 문제. 새 문제를 모두, 권하는 순서로 준다.
-    최근에 틀린 문제와 본문이 비슷한 것이 먼저이고, 실수는 틀린 난이도로, 개념은 쉬운 것부터 권한다."""
+    최근에 틀린 문제와 본문이 비슷한 것이 먼저이고, 보충은 하와 중을 하나씩, 확인은 중을 권한다."""
     state = subtype_states(user).get((chapter_middle, problem_subtype))
     if state is None:
         return []
     last = (wrong_of(state['open']) or state['tries'])[-1]['problem']
-    if purpose == 'check':
-        wanted = ['중'] * CHECK_COUNT
-    elif is_careless(state['open']):
-        wanted = [last.difficulty] * CARELESS_COUNT
-    else:
-        wanted = ['하', '하', '중']
+    wanted = ['중'] * CHECK_COUNT if purpose == 'check' else SUPPORT_LEVELS
     used, ids = used_ids(user), []
     for difficulty in wanted:
         ids += similar_problem_ids(last.id, problem_subtype, [*used, *ids], 1, difficulty)

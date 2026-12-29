@@ -91,6 +91,7 @@ class UnitPickSerializer(serializers.Serializer):
     chapter_middle = serializers.CharField(max_length=50)
     subtypes       = serializers.ListField(child=serializers.CharField(max_length=100), allow_empty=False, max_length=50)
     count          = serializers.IntegerField(min_value=1, max_value=MAX_PROGRESS)
+    missed         = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=50)
 
 
 class PreviewSerializer(serializers.Serializer):
@@ -119,7 +120,7 @@ class ExtraSerializer(serializers.Serializer):
 class HomeworkSerializer(serializers.Serializer):
     due_date = serializers.DateField()
     progress = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=MAX_PROGRESS)
-    extras   = ExtraSerializer(many=True, required=False, max_length=20)
+    extras   = ExtraSerializer(many=True, required=False, max_length=MAX_PROGRESS + 20)
 
 
 def problem_card(p):
