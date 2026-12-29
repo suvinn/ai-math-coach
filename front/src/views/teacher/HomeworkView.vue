@@ -7,7 +7,7 @@ import FocusShell from '@/components/common/FocusShell.vue'
 import TypeResult from '@/components/teacher/TypeResult.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import { shortDate } from '@/utils/date'
-import { RETRY_LABEL, TYPE_GROUPS, groupByType, retryState } from '@/utils/homework'
+import { NOTICE, RETRY_LABEL, TYPE_GROUPS, groupByType, retryState } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,6 +57,7 @@ async function remove() {
     <template v-if="homework">
       <h1 class="page-title">{{ homework.student_name }} · {{ shortDate(homework.due_date) }}까지</h1>
       <p class="summary">{{ summary }}</p>
+      <p v-if="!done && NOTICE[homework.notice]" class="summary" :data-notice="homework.notice">{{ NOTICE[homework.notice] }}</p>
 
       <template v-if="done">
         <ul v-if="wrong.length" class="counts">
@@ -96,6 +97,7 @@ async function remove() {
 
 <style scoped>
 .page-title { margin-bottom: 6px; }
+.summary[data-notice='failed'], .summary[data-notice='off'] { color: var(--status-cautionary); }
 .summary { margin: 0; font: var(--weight-regular) 15px/1.6 var(--font-sans); color: var(--label-alternative); }
 .counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .counts li { padding: 12px; border-radius: 12px; background: var(--fill-alternative); font: var(--weight-regular) 13px/1.5 var(--font-sans); color: var(--label-alternative); }

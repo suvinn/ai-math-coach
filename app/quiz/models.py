@@ -161,9 +161,24 @@ class Homework(models.Model):
     """선생님이 낸 숙제. 문제와 답은 세션에 있다."""
     session  = models.OneToOneField(QuizSession, on_delete=models.CASCADE, related_name='homework')
     due_date = models.DateField()
+    # 새 숙제 알림의 결과. 알림을 쓰지 않을 때 낸 숙제는 비어 있다
+    notice   = models.CharField(max_length=10, null=True, blank=True, choices=[
+        ('sent', '보냄'), ('failed', '보내지 못함'), ('off', '학생이 켜지 않음')])
 
     class Meta:
         db_table = 'homework'
+
+
+class PushSubscription(models.Model):
+    """숙제 알림을 켠 기기. 주소와 키는 브라우저가 만들어 준다."""
+    user       = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='push_subscriptions')
+    endpoint   = models.CharField(max_length=1000, unique=True)
+    p256dh     = models.CharField(max_length=200)
+    auth       = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'push_subscription'
 
 
 class UnitGoal(models.Model):

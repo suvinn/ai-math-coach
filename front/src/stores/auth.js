@@ -2,6 +2,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api, { unwrap } from '@/api'
+import { turnOffPush } from '@/composables/usePush'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)      // { username, name, is_teacher }
@@ -27,6 +28,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
+    await turnOffPush()
     try { await api.post('/auth/logout') } finally { user.value = null }
   }
 

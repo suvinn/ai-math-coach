@@ -118,6 +118,7 @@ npm run dev
 | `SECRET_KEY`, `OPENAI_KEY` | 반드시 넣습니다. |
 | `DATABASE_URL` | Supabase의 Postgres 주소. Vercel에는 transaction mode(6543번 포트) 주소를 넣습니다. |
 | `SIGNUP_CODE` | 이 코드를 아는 사람만 가입합니다. 비워 두면 가입이 막힙니다. |
+| `VAPID_PRIVATE_KEY` | 숙제 알림을 보내는 키입니다. `python manage.py make_push_key`로 만듭니다. 비워 두면 알림을 쓰지 않습니다. |
 | `DAILY_CHAT_LIMIT` | 학생 한 명의 하루 챗봇 질문 수. 기본 30개입니다. |
 | `ALLOWED_HOSTS` | 직접 산 도메인을 쓸 때만 넣습니다. Vercel이 준 주소는 자동으로 채워집니다. |
 

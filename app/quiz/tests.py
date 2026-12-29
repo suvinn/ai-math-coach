@@ -8,12 +8,14 @@ from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlencode
 
+import requests
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
+from pywebpush import WebPushException
 from rest_framework.test import APIClient
 
 from .figures import check_svg
@@ -610,6 +612,89 @@ class TeachingTests(TestCase):
 
 
 PASS  = '{"block": false, "reason": null}'
+class PushTests(TestCase):
+    """숙제 알림"""
+    ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc'
+
+    def setUp(self):
+        self.student = User.objects.create_user('student')
+        self.api, self.teacher = APIClient(), APIClient()
+        self.api.force_authenticate(self.student)
+        self.teacher.force_authenticate(User.objects.create_user('teacher', is_staff=True))
+        for i in range(9):
+            _create_problem(f'P{i}')
+        self.left = iter(range(9))
+        key = StringIO()
+        call_command('make_push_key', stdout=key)
+        self.enterContext(self.settings(VAPID_PRIVATE_KEY=key.getvalue().strip()))
+        self.webpush = self.enterContext(patch('quiz.push.webpush'))
+
+    def turn_on(self, api=None, code=200, **body):
+        response = (api or self.api).post('/api/v1/users/me/push', {
+            'endpoint': self.ENDPOINT, 'p256dh': 'p' * 87, 'auth': 'a' * 22, **body}, format='json')
+        self.assertEqual(response.status_code, code)
+        return response.data.get('data')
+
+    def assign(self):
+        """숙제를 내고 알림의 결과를 돌려준다."""
+        response = self.teacher.post(f'/api/v1/teacher/students/{self.student.id}/homework', {
+            'due_date': '2027-01-01', 'progress': [f'P{next(self.left)}']}, format='json')
+        self.assertEqual(response.status_code, 201)
+        return self.teacher.get(f"/api/v1/teacher/homework/{response.data['data']['id']}").data['data']['notice']
+
+    def is_on(self):
+        return self.teacher.get(f'/api/v1/teacher/students/{self.student.id}').data['data']['push']
+
+    def test_켠_학생에게만_새_숙제를_알린다(self):
+        self.assertEqual((self.is_on(), self.assign()), (False, 'off'))
+        self.webpush.assert_not_called()
+        self.assertEqual(self.turn_on(hello=True), {'sent': True})
+        self.assertEqual(self.turn_on(), {'sent': False})   # 화면을 열 때마다 다시 적어도 알림은 가지 않고 기기도 늘지 않는다
+        self.assertEqual((self.is_on(), self.assign(), self.webpush.call_count), (True, 'sent', 2))
+        device, message = self.webpush.call_args.args
+        self.assertEqual((device['endpoint'], json.loads(message)),
+                         (self.ENDPOINT, {'title': '새 숙제 1문제', 'body': '1월 1일 (금)까지예요. 눌러서 시작해요.'}))
+
+    def test_알림이_실패해도_숙제는_나간다(self):
+        self.turn_on()
+        for problem in (WebPushException('막힘', response=SimpleNamespace(status_code=500, text='')), requests.Timeout()):
+            self.webpush.side_effect = problem
+            with self.assertLogs('quiz.push', 'WARNING'):
+                self.assertEqual(self.assign(), 'failed')
+        self.webpush.side_effect = WebPushException('없는 기기', response=SimpleNamespace(status_code=410, text=''))
+        with self.assertLogs('quiz.push', 'WARNING'):
+            self.assertEqual(self.assign(), 'failed')
+        self.assertEqual((self.is_on(), self.assign()), (False, 'off'))   # 학생이 끈 기기는 지웠다
+
+    def test_기기마다_마지막에_켠_학생에게만_간다(self):
+        self.turn_on()
+        other = APIClient()
+        other.force_authenticate(User.objects.create_user('other'))
+        other.delete('/api/v1/users/me/push', {'endpoint': self.ENDPOINT}, format='json')   # 남의 기기는 끄지 못한다
+        self.assertTrue(self.is_on())
+        self.turn_on(other)
+        self.assertFalse(self.is_on())
+        self.turn_on()
+        self.api.delete('/api/v1/users/me/push', {'endpoint': self.ENDPOINT}, format='json')
+        self.assertFalse(self.is_on())
+
+    def test_알림_서버가_아닌_주소는_받지_않는다(self):
+        for url in ('http://fcm.googleapis.com/a', 'https://example.com/a', 'https://fcm.googleapis.com.example.com/a',
+                    'https://localhost/a', 'https://fcm.googleapis.com:8000/a', 'https://x@127.0.0.1/a', 'https://[a', ''):
+            self.turn_on(code=400, endpoint=url)
+        self.turn_on(code=400, p256dh='짧음')
+        self.turn_on(APIClient(), code=403)
+        self.turn_on(endpoint='https://web.push.apple.com/abc')
+
+    def test_키가_없거나_틀리면_알림을_쓰지_않는다(self):
+        self.assertEqual(len(self.api.get('/api/v1/users/me/push').data['data']['key']), 87)
+        for key in ('', '틀린 키', 'abc'):
+            with self.settings(VAPID_PRIVATE_KEY=key):
+                self.assertEqual(self.api.get('/api/v1/users/me/push').data['data'], {'key': ''})
+                self.turn_on(code=400)
+                self.assertEqual((self.is_on(), self.assign()), (None, None))
+
+
 RIGHT = '{"checks": [], "wrong": false}'
 WRONG = '{"checks": [], "wrong": true}'
 
