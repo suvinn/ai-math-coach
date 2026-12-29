@@ -449,9 +449,28 @@ class TeachingTests(TestCase):
         row, = self.detail()['suggestions']
         self.assertEqual((row['wrong'], row['total'], [m['reason'] for m in row['mistakes']]), (2, 2, ['A 실수'] * 2))
 
+    def test_숙제_결과에_유형별로_지금까지의_기록을_보여_준다(self):
+        def rows(session):
+            data = self.call(self.teacher, 'get', f'teacher/homework/{session.homework.id}')
+            return [(s['problem_subtype'], s['total'], s['wrong'], s['state'], s['given']) for s in data['subtypes']]
+
+        first = self.assign(progress=['A0', 'B0', 'A1'])
+        self.assertEqual(rows(first), [('A', 0, 0, 'ok', False), ('B', 0, 0, 'ok', False)])
+        self.solve(first, wrong=[0], days_ago=9)
+        self.assertEqual(rows(first), [('A', 2, 1, 'support', False), ('B', 1, 0, 'ok', False)])
+        self.mark(first, 'calc')
+        support = self.assign_extra('support', 2)
+        self.assertEqual(rows(first)[0], ('A', 2, 1, 'support', True))    # 보충을 이미 숙제로 냈다
+        self.solve(support)
+        self.assertEqual(rows(first)[0], ('A', 4, 1, 'done', False))      # 지난 숙제를 열어도 끝난 것으로 보인다
+        self.assertEqual(rows(support), [('A', 4, 1, 'done', False)])
+
     def test_숙제_결과에_다시_푼_횟수와_결과를_보여_준다(self):
         def rows():
             data = self.call(self.teacher, 'get', f'teacher/homework/{first.homework.id}')['problems']
+            # 숙제 목록의 남은 문제 수는 문제마다 보여 주는 결과와 늘 맞아야 한다.
+            row = next(h for h in self.detail()['homeworks'] if h['id'] == first.homework.id)
+            self.assertEqual(row['left'], sum(p['is_correct'] is False and not (p['retry'] or {}).get('solved') for p in data))
             return [p['retry'] and (p['retry']['count'], p['retry']['solved'], (self.today - p['retry']['day']).days) for p in data]
 
         def again(problem_id, wrong, days_ago):

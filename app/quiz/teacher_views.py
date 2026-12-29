@@ -11,8 +11,8 @@ from rest_framework.views import APIView
 from .figures import figure_fields
 from .models import Homework, Problem, SessionProblem, SessionResult, StudyReport, UnitGoal
 from .teaching import (
-    EXTRA, LEVELS, candidates, create_homework, new_problems, pick_progress, report_data, retries, suggestions,
-    unit_list,
+    EXTRA, LEVELS, candidates, create_homework, homework_subtypes, new_problems, pick_progress, report_data, retries,
+    suggestions, unit_list, unsolved,
 )
 
 User = get_user_model()
@@ -26,7 +26,8 @@ def error(message):
     return Response({'status': 'error', 'message': message}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def homework_summary(homework):
+def homework_summary(homework, left):
+    """left는 teaching.unsolved의 결과"""
     session = homework.session
     problems = list(session.session_problems.all())
     return {
@@ -38,6 +39,7 @@ def homework_summary(homework):
         'total':        len(problems),
         'answered':     sum(bool(p.draft_answer) for p in problems),
         'score':        session.score,
+        'left':         left[session.id],
     }
 
 
@@ -59,7 +61,7 @@ class StudentListView(TeacherView):
             {
                 'id':       student.id,
                 'name':     student.first_name or student.username,
-                'homework': next((homework_summary(h) for h in homeworks_of(student)[:1]), None),
+                'homework': next((homework_summary(h, unsolved(student)) for h in homeworks_of(student)[:1]), None),
                 'todo':     sum(s['ready'] and s['count'] > 0 for s in suggestions(student)),
             }
             for student in User.objects.filter(is_staff=False, is_active=True).order_by('first_name', 'id')
@@ -69,12 +71,13 @@ class StudentListView(TeacherView):
 class StudentDetailView(TeacherView):
     def get(self, request, student_id):
         student = self.student(student_id)
+        left = unsolved(student)
         return ok({
             'id':          student.id,
             'name':        student.first_name or student.username,
             'suggestions': suggestions(student),
             'units':       unit_list(student),
-            'homeworks':   [homework_summary(h) for h in homeworks_of(student)[:10]],
+            'homeworks':   [homework_summary(h, left) for h in homeworks_of(student)[:10]],
             'goals':       GoalSerializer(student.unit_goals.all(), many=True).data,
             'reports':     ReportSerializer(student.study_reports.all()[:10], many=True).data,
         })
@@ -175,7 +178,8 @@ class HomeworkDetailView(TeacherView):
         results = {r.problem_id: r for r in SessionResult.objects.filter(session=session)}
         again = retries(session)
         problems = []
-        for sp in session.session_problems.select_related('problem').order_by('order_index'):
+        given = list(session.session_problems.select_related('problem').order_by('order_index'))
+        for sp in given:
             p, r = sp.problem, results.get(sp.problem_id)
             problems.append({
                 'order': sp.order_index, 'purpose': sp.purpose, 'chapter_middle': p.chapter_middle,
@@ -190,8 +194,9 @@ class HomeworkDetailView(TeacherView):
                 'retry':       again.get(p.id),
             })
         return ok({
-            **homework_summary(homework), 'student_id': session.user_id,
+            **homework_summary(homework, unsolved(session.user)), 'student_id': session.user_id,
             'student_name': session.user.first_name or session.user.username, 'problems': problems,
+            'subtypes': homework_subtypes(session.user, [sp.problem for sp in given]),
         })
 
     def delete(self, request, homework_id):

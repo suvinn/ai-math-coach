@@ -49,3 +49,27 @@ export function currentGoal(goals, units) {
   const homeworks = Math.max(1, Math.ceil((days * HOMEWORKS_PER_WEEK) / 7))
   return { ...goal, late: days < 0, homeworks, perHomework: Math.ceil(newSubtypes(goal.unit).length / homeworks) }
 }
+
+/** 틀린 문제를 다시 푼 결과 */
+export const RETRY_LABEL = { wrong: '아직 틀림', none: '안 풀어 봄', solved: '다시 맞힘' }
+export const retryState = (p) => (p.retry ? (p.retry.solved ? 'solved' : 'wrong') : 'none')
+
+/** 제출한 숙제의 유형을 선생님이 할 일로 나눈 것. 위에 있는 것부터 본다 */
+export const TYPE_GROUPS = [
+  { key: 'wrong',  title: '수업에서 같이 볼 유형',   hint: '다시 풀어도 틀렸어요. 혼자 해결하지 못한 유형이에요.' },
+  { key: 'none',   title: '다시 풀게 할 유형',       hint: '설명하기 전에 오답 노트에서 먼저 다시 풀게 해 주세요.' },
+  { key: 'solved', title: '새 문제로 확인할 유형',   hint: '같은 문제를 맞힌 거라 답을 외웠을 수도 있어요.' },
+  { key: 'done',   title: '보충까지 끝난 유형',      hint: '틀린 뒤에 새 문제로 보충해서 맞혔어요.' },
+]
+
+/** 숙제의 문제를 유형으로 묶는다. group은 TYPE_GROUPS의 key이고, 틀린 문제가 없으면 'right'.
+ *  틀린 문제가 여럿이면 가장 급한 것을 따르고, 많이 틀린 유형이 먼저 나온다. */
+export function groupByType(homework) {
+  return homework.subtypes.map((s) => {
+    const problems = homework.problems.filter(
+      (p) => p.chapter_middle === s.chapter_middle && p.problem_subtype === s.problem_subtype)
+    const states = problems.filter((p) => p.is_correct === false).map(retryState)
+    const group = !states.length ? 'right' : s.state === 'done' ? 'done' : ['wrong', 'none', 'solved'].find((g) => states.includes(g))
+    return { ...s, key: `${s.chapter_middle}/${s.problem_subtype}`, problems, group }
+  }).sort((a, b) => b.wrong - a.wrong)
+}

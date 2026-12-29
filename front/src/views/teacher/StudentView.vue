@@ -64,6 +64,18 @@ async function addGoal() {
   goalUnit.value = ''
 }
 
+// ── 숙제 ──
+function homeworkText(h) {
+  if (!h.completed_at) return h.answered ? `${h.answered}문제까지 풀었어요` : '아직 시작하지 않았어요'
+  return `${shortDate(h.completed_at)}에 제출`
+}
+/** 제출한 숙제에서 틀린 문제를 다시 맞혔는지. 어느 숙제를 열어 봐야 하는지 알려 준다. */
+function leftText(h) {
+  const wrong = h.total - h.score
+  if (!wrong) return '다 맞힘'
+  return h.left ? `틀린 ${wrong}문제 중 ${h.left}문제 남음` : `틀린 ${wrong}문제를 다시 맞힘`
+}
+
 // ── 보고서 ──
 const reportStart = ref(isoDay(-13))
 const reportEnd = ref(isoDay())
@@ -120,9 +132,8 @@ async function makeReport() {
             <router-link class="list-row" :to="`/teacher/homework/${h.id}`">
               <span class="list-main">
                 <span class="list-title">{{ shortDate(h.due_date) }}까지 {{ h.total }}문제</span>
-                <span class="list-sub">
-                  {{ h.completed_at ? `${shortDate(h.completed_at)}에 제출 · ${h.score}문제 맞힘` : h.answered ? `${h.answered}문제까지 풀었어요` : '아직 시작하지 않았어요' }}
-                </span>
+                <span class="list-sub">{{ homeworkText(h) }}</span>
+                <span v-if="h.completed_at" class="left" :data-on="h.left > 0">{{ leftText(h) }}</span>
               </span>
               <WdsIcon name="chevron-right" :size="18" color="var(--label-assistive)" />
             </router-link>
@@ -189,6 +200,8 @@ async function makeReport() {
 .back-link { display: inline-block; padding: 8px 0; font: var(--weight-medium) 14px/1.4 var(--font-sans); color: var(--label-assistive); }
 .none { margin: 0; font: var(--weight-regular) 14px/1.6 var(--font-sans); color: var(--label-assistive); }
 .give { margin-bottom: 28px; }
+.left { font: var(--weight-semibold) 14px/1.5 var(--font-sans); color: var(--status-positive); }
+.left[data-on='true'] { color: var(--status-negative); }
 .pace { margin: 0 0 12px; font: var(--weight-regular) 15px/1.6 var(--font-sans); }
 .pace b { font-weight: var(--weight-semibold); }
 .suggestion { align-items: flex-start; }
