@@ -7,11 +7,12 @@ from django.middleware.csrf import get_token
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework import status
+from rest_framework import serializers, status
 from .serializers import RegisterSerializer, ProblemPublicSerializer, ProblemWithAnswerSerializer
-from .models import Problem, QuizSession, SessionProblem, SessionResult, WeaknessReport, WeakSubtype, Recommendation, ChatLog, Homework
+from .models import Problem, QuizSession, SessionProblem, SessionResult, WeaknessReport, WeakSubtype, Recommendation, ChatLog, Homework, PushSubscription
 import random
 from collections import Counter
+from . import push
 from .graph import build_chat_state, chat_graph, coaching_graph
 from .teaching import used_ids
 from .usage import chat_limit, chats_today, track
@@ -244,6 +245,41 @@ class MyHomeworkView(APIView):
                 'answered':   sum(bool(a) for a in answers),
             })
         return Response({'status': 'success', 'data': data})
+
+
+class PushSerializer(serializers.Serializer):
+    endpoint = serializers.CharField(max_length=1000)
+    p256dh   = serializers.RegexField(r'^[\w-]{80,100}$')
+    auth     = serializers.RegexField(r'^[\w-]{16,40}$')
+    hello    = serializers.BooleanField(default=False)   # 방금 켰으면 잘 오는지 볼 수 있게 하나 보낸다
+
+    def validate_endpoint(self, url):
+        if not push.is_push_address(url):
+            raise serializers.ValidationError('알림 서버의 주소가 아니다')
+        return url
+
+
+class PushView(APIView):
+    """이 기기의 숙제 알림을 켜고 끈다."""
+
+    def get(self, request):
+        return Response({'status': 'success', 'data': {'key': push.public_key()}})
+
+    def post(self, request):
+        data = PushSerializer(data=request.data)
+        if not push.public_key() or not data.is_valid():
+            return Response({'status': 'error', 'message': '이 기기에서는 알림을 켤 수 없어요.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        row = data.validated_data
+        # 한 기기를 여러 학생이 쓰면 마지막에 켠 학생의 알림만 간다.
+        subscription, _ = PushSubscription.objects.update_or_create(endpoint=row['endpoint'], defaults={
+            'user': request.user, 'p256dh': row['p256dh'], 'auth': row['auth']})
+        sent = row['hello'] and push.send(subscription, '숙제 알림을 켰어요', '새 숙제가 나오면 이렇게 알려 드릴게요.')
+        return Response({'status': 'success', 'data': {'sent': sent}})
+
+    def delete(self, request):
+        PushSubscription.objects.filter(user=request.user, endpoint=str(request.data.get('endpoint') or '')).delete()
+        return Response({'status': 'success'})
 
 
 class QuizSessionSubmitView(APIView):

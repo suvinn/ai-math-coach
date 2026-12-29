@@ -27,6 +27,10 @@ OPENAI_CHECK_MODEL = os.environ.get('OPENAI_CHECK_MODEL', 'gpt-5.4-mini')
 DAILY_CHAT_LIMIT = int(os.environ.get('DAILY_CHAT_LIMIT', 30))
 # 이 코드를 아는 사람만 가입할 수 있다. 비워 두면 서버에서는 가입이 막히고, 개발할 때는 열려 있다.
 SIGNUP_CODE = os.environ.get('SIGNUP_CODE', '').strip()
+# 숙제 알림을 보낼 때 쓰는 키. 비워 두면 알림을 쓰지 않는다(quiz/push.py).
+VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '').strip()
+# 알림 서버가 문제를 알릴 때 볼 연락처. 개인 이메일 대신 앱 주소를 적는다.
+VAPID_CONTACT = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or 'ai-math-coach-rho.vercel.app'}"
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent

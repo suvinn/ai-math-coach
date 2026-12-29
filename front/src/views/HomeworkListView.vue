@@ -5,6 +5,7 @@ import api, { unwrap } from '@/api'
 import { useQuizStore } from '@/stores/quiz'
 import { useToast } from '@/composables/useToast'
 import AppShell from '@/components/common/AppShell.vue'
+import PushCard from '@/components/common/PushCard.vue'
 import WdsIcon from '@/components/common/WdsIcon.vue'
 import { shortDate } from '@/utils/date'
 
@@ -37,6 +38,7 @@ async function open(h) {
 <template>
   <AppShell :toast="toast">
     <h1 class="page-title">숙제</h1>
+    <PushCard @message="showToast" />
 
     <p v-if="state === 'loading'" class="page-empty">숙제를 불러오는 중…</p>
     <p v-else-if="state === 'error'" class="page-empty">숙제를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>

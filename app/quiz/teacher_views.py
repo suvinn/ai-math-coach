@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from .figures import figure_fields
 from .models import Homework, Problem, SessionProblem, SessionResult, StudyReport, UnitGoal
+from .push import notify_homework, public_key
 from .teaching import (
     EXTRA, LEVELS, candidates, create_homework, homework_subtypes, new_problems, pick_progress, report_data, retries,
     suggestions, unit_list, unsolved,
@@ -40,6 +41,7 @@ def homework_summary(homework, left):
         'answered':     sum(bool(p.draft_answer) for p in problems),
         'score':        session.score,
         'left':         left[session.id],
+        'notice':       homework.notice,
     }
 
 
@@ -75,6 +77,7 @@ class StudentDetailView(TeacherView):
         return ok({
             'id':          student.id,
             'name':        student.first_name or student.username,
+            'push':        student.push_subscriptions.exists() if public_key() else None,   # 숙제 알림을 켰는지. 알림을 쓰지 않으면 None
             'suggestions': suggestions(student),
             'units':       unit_list(student),
             'homeworks':   [homework_summary(h, left) for h in homeworks_of(student)[:10]],
@@ -169,6 +172,7 @@ class HomeworkCreateView(TeacherView):
             return error('이미 낸 문제가 들어 있어요. 화면을 새로 열어 다시 골라 주세요.')
         if homework is None:
             return error('낼 문제를 골라 주세요.')
+        notify_homework(homework)
         return ok({'id': homework.id}, status.HTTP_201_CREATED)
 
 

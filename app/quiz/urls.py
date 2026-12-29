@@ -19,6 +19,7 @@ urlpatterns = [
     path('quiz/sessions/<int:session_id>/draft',           views.DraftAnswerView.as_view()),
     path('users/me/wrong-notes', views.WrongNoteView.as_view()),
     path('users/me/homework',    views.MyHomeworkView.as_view()),
+    path('users/me/push',        views.PushView.as_view()),
 
     # 선생님
     path('teacher/students',                           teacher.StudentListView.as_view()),

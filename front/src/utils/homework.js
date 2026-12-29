@@ -51,6 +51,13 @@ export function currentGoal(goals, units) {
   return { ...goal, late: days < 0, homeworks, perHomework: Math.ceil(newSubtypes(goal.unit).length / homeworks) }
 }
 
+/** 새 숙제 알림의 결과. 알림을 보냈어도 학생이 봤는지는 알 수 없다 */
+export const NOTICE = {
+  sent:   '숙제 알림을 보냈어요.',
+  failed: '숙제 알림을 보내지 못했어요. 카톡으로 알려 주세요.',
+  off:    '학생이 숙제 알림을 켜지 않았어요. 카톡으로 알려 주세요.',
+}
+
 /** 틀린 문제를 다시 푼 결과 */
 export const RETRY_LABEL = { wrong: '아직 틀림', none: '안 풀어 봄', solved: '다시 맞힘' }
 export const retryState = (p) => (p.retry ? (p.retry.solved ? 'solved' : 'wrong') : 'none')

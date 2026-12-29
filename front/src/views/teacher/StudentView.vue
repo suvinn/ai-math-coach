@@ -97,6 +97,7 @@ async function makeReport() {
       <router-link to="/teacher" class="back-link">학생 목록</router-link>
       <h1 class="page-title">{{ student.name }}</h1>
       <WdsButton block class="give" @click="router.push(`/teacher/students/${student.id}/homework`)">숙제 내기</WdsButton>
+      <p v-if="student.push !== null" class="push">숙제 알림: {{ student.push ? '켜짐' : '꺼짐' }}</p>
 
       <section class="list-section">
         <h2 class="section-title">보충할 유형</h2>
@@ -199,6 +200,7 @@ async function makeReport() {
 </template>
 
 <style scoped>
+.push { margin: 10px 0 0; font: var(--weight-regular) 14px/1.6 var(--font-sans); color: var(--label-alternative); }
 .back-link { display: inline-block; padding: 8px 0; font: var(--weight-medium) 14px/1.4 var(--font-sans); color: var(--label-assistive); }
 .none { margin: 0; font: var(--weight-regular) 14px/1.6 var(--font-sans); color: var(--label-assistive); }
 .give { margin-bottom: 28px; }
