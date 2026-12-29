@@ -2,6 +2,7 @@
 import { isoDay } from './date'
 
 export const MAX_COUNT = 50           // 한 숙제의 진도 문제 수. 서버의 MAX_PROGRESS와 같다
+export const MISSED_COUNT = 2   // 시험에서 틀린 유형에 내는 보충 문제 수(하 1, 중 1). app/quiz/teaching.py의 SUPPORT_LEVELS와 개수가 같다
 export const HOMEWORKS_PER_WEEK = 2   // 수업이 주 2회라 숙제도 주 2번 낸다
 
 export const LEVELS = ['하', '중', '상']

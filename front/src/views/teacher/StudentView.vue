@@ -107,10 +107,12 @@ async function makeReport() {
               <span class="list-title">{{ s.problem_subtype }}</span>
               <span class="list-sub">
                 {{ chapterName(s.chapter_middle) }} ·
-                {{ s.purpose === 'check' && !s.ready ? `${shortDate(s.ready_on)}부터 확인` : `${s.total}문제 중 ${s.wrong}문제 틀림` }}
+                <template v-if="s.purpose === 'check' && !s.ready">{{ shortDate(s.ready_on) }}부터 확인</template>
+                <template v-else-if="s.wrong">{{ s.total }}문제 중 {{ s.wrong }}문제 틀림</template>
+                <template v-else>시험에서 틀린 뒤 보충 {{ s.total }}문제 맞힘</template>
               </span>
               <span v-if="!s.count" class="list-sub">이 유형은 새 문제를 다 썼어요. 수업에서 직접 봐 주세요.</span>
-              <span v-else-if="s.unchecked && s.purpose === 'support'" class="list-sub">왜 틀렸는지 고르면 보충할 문제 수가 맞춰져요.</span>
+              <span v-else-if="s.unchecked" class="list-sub">왜 틀렸는지 골라 주세요. 실수면 보충만 하고, 개념이면 5일 뒤에 한 번 더 확인해요.</span>
               <template v-for="m in s.mistakes" :key="m.result_id">
                 <MistakeExample :mistake="m" />
                 <MistakeTypePicker

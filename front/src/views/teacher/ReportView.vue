@@ -101,7 +101,7 @@ async function goBack() {
           <dl>
             <dt>왜 취약한가</dt>
             <dd>
-              {{ w.total }}문제 중 {{ w.wrong }}문제를 틀렸어요.
+              {{ w.total ? `${w.total}문제 중 ${w.wrong}문제를 틀렸어요.` : '단원 시험에서 틀린 유형이에요.' }}
               <template v-if="causeText(w.causes)">({{ causeText(w.causes) }})</template>
               <MistakeExample v-for="(m, i) in w.mistakes" :key="i" :mistake="m" />
             </dd>

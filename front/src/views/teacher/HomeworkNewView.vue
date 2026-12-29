@@ -11,7 +11,7 @@ import ProblemCard from '@/components/teacher/ProblemCard.vue'
 import SubtypeLine from '@/components/teacher/SubtypeLine.vue'
 import { chapterName } from '@/utils/chapter'
 import { isoDay, shortDate } from '@/utils/date'
-import { DEFAULT_RATIOS, LEVELS, MAX_COUNT, currentGoal, loadRatios, ratioSum, saveRatios } from '@/utils/homework'
+import { DEFAULT_RATIOS, LEVELS, MAX_COUNT, MISSED_COUNT, currentGoal, loadRatios, ratioSum, saveRatios } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,7 +28,7 @@ onMounted(async () => {
   try {
     const data = unwrap(await api.get(path))
     extras.value = data.suggestions.filter((s) => s.count).map((s) => ({ ...s, open: false, shown: [], rest: [], picked: [] }))
-    units.value = data.units.map((u) => ({ ...u, typed: null, open: false, subtypes: u.subtypes.map((s) => ({ ...s, on: false })) }))
+    units.value = data.units.map((u) => ({ ...u, typed: null, open: false, subtypes: u.subtypes.map((s) => ({ ...s, on: false, missed: false })) }))
     goal.value = currentGoal(data.goals, units.value)
     if (goal.value) {
       toggleUnit(goal.value.unit)
@@ -41,7 +41,7 @@ onMounted(async () => {
 })
 
 // ── 1단계: 범위와 난이도 ──
-const units = ref([])        // 유형의 on은 고른 유형인지, 소단원의 typed는 직접 정한 문제 수(null이면 고른 유형 수)
+const units = ref([])        // 유형의 on은 고른 유형인지, missed는 종이 시험에서 틀렸는지, 소단원의 typed는 직접 정한 문제 수(null이면 고른 유형 수)
 const goal = ref(null)       // 지금 맞춰 나갈 진도 목표
 const difficulty = ref('중')
 const ratios = ref(loadRatios())   // 난이도를 고르면 하, 중, 상을 섞는 비율
@@ -61,26 +61,35 @@ function resetRatio() {
 
 const left = (s) => s.total - s.given
 const chosen = (u) => u.subtypes.filter((s) => s.on)
-const stock = (u) => chosen(u).reduce((sum, s) => sum + left(s), 0)
-const countOf = (u) => Math.min(u.typed ?? chosen(u).length, stock(u))
+const missed = (u) => chosen(u).filter((s) => s.missed)
+const least = (s) => (s.missed ? Math.min(MISSED_COUNT, left(s)) : 0)   // 시험에서 틀린 유형은 문제 수가 정해져 있다
+const total = (u, count) => chosen(u).reduce((sum, s) => sum + (least(s) || count(s)), 0)
+const stock = (u) => total(u, left)
+const fixed = (u) => total(u, () => 0)
+const countOf = (u) => Math.max(fixed(u), Math.min(u.typed ?? total(u, () => 1), stock(u)))
 const wanted = computed(() => units.value.reduce((sum, u) => sum + countOf(u), 0))
 
 function unitText(u) {
   const all = u.subtypes.length
   const on = chosen(u).length
-  if (on) return on === all ? `${all}유형 모두 고름` : `${all}유형 중 ${on}유형 고름`
+  const tail = missed(u).length ? `, 시험에서 틀린 유형 ${missed(u).length}개` : ''
+  if (on) return (on === all ? `${all}유형 모두 고름` : `${all}유형 중 ${on}유형 고름`) + tail
   return `${all}유형 중 ${u.subtypes.filter((s) => s.solved).length}유형 풀었어요`
 }
 function toggleUnit(u) {
   const open = u.subtypes.filter(left)
   const on = !open.every((s) => s.on)
-  open.forEach((s) => { s.on = on })
+  open.forEach((s) => { s.on = on; s.missed &&= on })
   u.typed = null
+}
+function toggleMissed(s) {
+  s.missed = !s.missed
+  if (s.missed) s.on = true
 }
 function setCount(u, n) {
   u.typed = n
   if (n) return
-  u.subtypes.forEach((s) => { s.on = false })
+  u.subtypes.forEach((s) => { s.on = false; s.missed = false })
   u.typed = null
 }
 
@@ -97,7 +106,7 @@ async function next() {
     ratio: ratio.value,
     units: units.value.filter(countOf).map((u) => ({
       chapter_major: u.chapter_major, chapter_middle: u.chapter_middle,
-      subtypes: chosen(u).map((s) => s.problem_subtype), count: countOf(u),
+      subtypes: chosen(u).map((s) => s.problem_subtype), missed: missed(u).map((s) => s.problem_subtype), count: countOf(u),
     })),
   }
   if (JSON.stringify(body) !== drawn) {
@@ -125,7 +134,9 @@ const progressIds = computed(() => new Set(problems.value.map((p) => p.id)))
 const countLevel = (level) => problems.value.filter((p) => p.difficulty === level).length
 const levelText = (count) => LEVELS.filter(count).map((d) => `${d} ${count(d)}`).join(', ')
 const short = ref('')        // 새 문제가 모자라 비율대로 뽑지 못했을 때, 비율대로면 몇 문제씩인지
-const REASON = { new: '안 푼 유형', wrong: '틀린 유형', waiting: '숙제 중인 유형', solved: '푼 유형' }
+// 시험에서 틀린 유형은 앱에서 틀린 유형처럼 보충으로 낸다. 맞히면 5일 뒤 확인할 유형에 나온다
+const drawnMissed = computed(() => problems.value.filter((p) => p.reason === 'missed'))
+const REASON = { missed: '시험에서 틀린 유형', new: '안 푼 유형', wrong: '틀린 유형', waiting: '숙제 중인 유형', solved: '푼 유형' }
 
 /** 이 자리의 문제를 같은 유형의 새 문제로 바꾼다. move가 -1이면 더 쉬운 것, 1이면 더 어려운 것 */
 async function swap(i, move) {
@@ -186,7 +197,9 @@ function swapExtra(extra, i) {
 
 // ── 내기 ──
 const submitText = computed(() => {
-  const parts = [problems.value.length && `진도 ${problems.value.length}문제`, pickedCount.value && `보충 ${pickedCount.value}문제`].filter(Boolean)
+  const support = pickedCount.value + drawnMissed.value.length
+  const progress = problems.value.length - drawnMissed.value.length
+  const parts = [progress && `진도 ${progress}문제`, support && `보충 ${support}문제`].filter(Boolean)
   return parts.length ? `${parts.join(', ')} 내기` : '낼 문제를 골라 주세요'
 })
 
@@ -195,11 +208,11 @@ async function submit() {
   try {
     const made = unwrap(await api.post(`${path}/homework`, {
       due_date: dueDate.value,
-      progress: problems.value.map((p) => p.id),
+      progress: problems.value.filter((p) => p.reason !== 'missed').map((p) => p.id),
       // 화면에 놓인 순서대로 낸다.
-      extras: extras.value.filter((e) => e.picked.length).map((e) => ({
+      extras: drawnMissed.value.map((p) => ({ purpose: 'support', problem_ids: [p.id] })).concat(extras.value.filter((e) => e.picked.length).map((e) => ({
         purpose: e.purpose, problem_ids: e.shown.map((p) => p.id).filter((id) => e.picked.includes(id)),
-      })),
+      }))),
     }))
     step.value = 0
     router.replace(`/teacher/homework/${made.id}`)
@@ -234,22 +247,26 @@ onBeforeRouteLeave(() => {
               />
               {{ chapterName(u.chapter_middle) }}
             </label>
-            <CountStepper v-if="chosen(u).length" :model-value="countOf(u)" :max="Math.min(stock(u), MAX_COUNT)" :label="`${chapterName(u.chapter_middle)} 문제 수`" @update:model-value="setCount(u, $event)" />
+            <CountStepper v-if="chosen(u).length" :model-value="countOf(u)" :min="fixed(u)" :max="Math.min(stock(u), MAX_COUNT)" :label="`${chapterName(u.chapter_middle)} 문제 수`" @update:model-value="setCount(u, $event)" />
           </div>
           <button class="text-btn unit-more" :aria-expanded="u.open" @click="u.open = !u.open">
             {{ unitText(u) }}
             · {{ u.open ? '접기' : '유형 보기' }}
           </button>
           <ul v-if="u.open" class="types">
-            <li v-for="s in u.subtypes" :key="s.problem_subtype">
+            <li v-for="s in u.subtypes" :key="s.problem_subtype" class="type">
               <label class="check check--type">
-                <input v-model="s.on" type="checkbox" :disabled="!left(s)" />
+                <input v-model="s.on" type="checkbox" :disabled="!left(s)" @change="s.missed &&= s.on" />
                 <SubtypeLine :subtype="s" />
               </label>
+              <button v-if="left(s)" class="pick small" :aria-pressed="s.missed" :aria-label="`${s.problem_subtype} 시험에서 틀림`" @click="toggleMissed(s)">시험 틀림</button>
             </li>
           </ul>
         </li>
       </ul>
+      <p class="note block">
+        종이 시험에서 틀린 유형은 '유형 보기'에서 '시험 틀림'을 눌러 주세요. 난이도와 상관없이 하 1문제, 중 1문제가 나가요.
+      </p>
       <p v-if="goal" class="note block">
         진도 목표에 맞춰 {{ chapterName(goal.chapter_middle) }} {{ goal.perHomework }}문제를 골라 두었어요. 바꿔도 돼요.
       </p>
@@ -309,13 +326,13 @@ onBeforeRouteLeave(() => {
       </template>
 
       <template v-if="problems.length">
-        <h2 class="section-title">진도 {{ problems.length }}문제 <span class="hint">{{ levelText(countLevel) }}</span></h2>
+        <h2 class="section-title">뽑힌 {{ problems.length }}문제 <span class="hint">{{ levelText(countLevel) }}</span></h2>
         <p v-if="short" class="note">비율대로면 {{ short }}인데, 새 문제가 모자라 가까운 난이도로 채웠어요.</p>
         <template v-for="(p, i) in problems" :key="p.id">
           <h3 v-if="p.chapter_middle !== problems[i - 1]?.chapter_middle" class="chapter">{{ chapterName(p.chapter_middle) }}</h3>
           <ProblemCard :problem="p">
             <template #head>
-              <p class="card-head"><b>{{ i + 1 }}</b> {{ p.problem_subtype }} <span class="tag">{{ p.difficulty }}</span> <span class="tag" :data-tone="p.reason === 'wrong' ? 'support' : null">{{ REASON[p.reason] }}</span></p>
+              <p class="card-head"><b>{{ i + 1 }}</b> {{ p.problem_subtype }} <span class="tag">{{ p.difficulty }}</span> <span class="tag" :data-tone="['wrong', 'missed'].includes(p.reason) ? 'support' : null">{{ REASON[p.reason] }}</span></p>
             </template>
             <button class="pick small" :disabled="busy" @click="swap(i, 0)">바꾸기</button>
             <button v-if="p.difficulty !== '하'" class="pick small" :disabled="busy" @click="swap(i, -1)">더 쉽게</button>
@@ -349,7 +366,8 @@ onBeforeRouteLeave(() => {
 .check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .unit-more { margin-left: 32px; min-height: 36px; padding: 0; font-weight: var(--weight-medium); text-align: left; }
 .types { margin-left: 32px; }
-.types li { border-top: 1px solid var(--line-normal-normal); }
+.type { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line-normal-normal); }
+.type .pick { flex: none; }
 .check--type { padding: 8px 0; }
 .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .levels .pick { padding: 10px 0; text-align: center; }

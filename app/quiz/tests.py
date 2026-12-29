@@ -368,6 +368,20 @@ class TeachingTests(TestCase):
         self.assertEqual(self.drawn['wanted'], self.ratio(0, 0, 3))
         self.assertEqual(self.levels((10, 'A'), ratio=self.ratio(100, 0, 0)), '하하하하중중중중상상')
 
+    def test_시험에서_틀린_유형은_하와_중을_하나씩_낸다(self):
+        missed = lambda count, subtypes='AB', names='A': {'count': count, 'subtypes': list(subtypes), 'missed': list(names)}
+        self.assertEqual(self.preview(missed(3)), ['A0', 'A4', 'B0'])
+        self.assertEqual(self.reasons(), ['missed', 'missed', 'new'])
+        self.assertEqual(self.drawn['wanted'], {'하': 2, '중': 1, '상': 0})
+        # 비율은 나머지 문제에만 쓰고, 문제 수가 늘어도 시험에서 틀린 유형은 2문제이다
+        self.assertEqual(self.preview(missed(4), ratio=self.ratio(0, 0, 100)), ['A0', 'A4', 'B8', 'B9'])
+        self.assertEqual(self.preview(missed(5, 'A')), ['A0', 'A4'])
+        self.assertEqual(self.preview(missed(4, names='AB')), ['A0', 'A4', 'B0', 'B4'])
+        # 뽑은 그대로 진도 숙제로 낼 수 있고, 하를 다 냈으면 가까운 난이도로 채운다
+        self.assign(progress=self.preview(missed(3)))
+        self.assertEqual(self.preview(missed(2, 'A'), exclude=['A1', 'A2', 'A3']), ['A5', 'A6'])
+        self.assertEqual(self.drawn['wanted'], {'하': 1, '중': 1, '상': 0})
+
     def test_맞힌_유형에_어려운_문제를_틀린_유형에_쉬운_문제를_준다(self):
         half = self.ratio(50, 50, 0)
         self.assertEqual(self.levels((2, 'AB'), ratio=half), '하중')   # 둘 다 처음이면 뒤쪽 유형이 어렵다
@@ -399,28 +413,38 @@ class TeachingTests(TestCase):
         self.assertEqual(self.call(self.api, 'get', 'users/me/homework'), [])
         self.call(self.api, 'post', f'quiz/sessions/{session.id}/draft', {'problem_id': 'A0', 'user_answer': '①'}, 404)
 
-    def test_개념을_몰랐으면_3문제를_풀고_다음_주에_확인한다(self):
+    def test_개념을_몰랐으면_2문제를_풀고_다음_주에_확인한다(self):
         first = self.assign(progress=self.progress(2, ['A']))
         self.solve(first, wrong=[0], days_ago=15)
-        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])   # 이유를 적기 전에도 개념으로 본다
-        self.mark(first, 'concept')
-        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])
-
-        support = self.assign_extra('support', 3)
+        self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
+        support = self.assign_extra('support', 2)
+        self.assertEqual([Problem.objects.get(id=i).difficulty for i in self.ids(support)], ['하', '중'])
         self.assertEqual(self.suggested(), [])   # 이미 숙제로 나갔다
-        self.solve(support, wrong=[1], days_ago=2)
-        self.assertEqual(self.suggested(), [('A', 'check', False, 2)])   # 아직 이르다
+        self.solve(support, days_ago=2)
+        self.assertEqual(self.suggested(), [('A', 'check', False, 2)])   # 이유를 적지 않아도 개념으로 본다. 아직 이르다
+        self.mark(first, 'concept')
+        self.assertEqual(self.suggested(), [('A', 'check', False, 2)])
         QuizSession.objects.filter(id=support.id).update(completed_at=timezone.now() - timedelta(days=7))
         self.assertEqual(self.suggested(), [('A', 'check', True, 2)])
 
         # 앞 문제를 틀리고 뒤 문제를 맞혀도 다시 보충한다.
         self.solve(self.assign_extra('check', 2), wrong=[0])
-        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])
+        self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
 
-    def test_보충에서_2개를_틀리면_확인하지_않고_다시_보충한다(self):
+    def test_보충에서_하나라도_틀리면_확인하지_않고_다시_보충한다(self):
         self.solve(self.assign(progress=self.progress(1, ['A'])), wrong=[0])
-        self.solve(self.assign_extra('support', 3), wrong=[0, 2])
-        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])
+        self.solve(self.assign_extra('support', 2), wrong=[1])
+        self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
+
+    def test_시험에서_틀린_유형은_앱에서_틀린_유형처럼_보충하고_확인한다(self):
+        for wrong, days_ago, expected in ([], 6, ('A', 'check', True, 2)), ([1], 0, ('B', 'support', True, 2)):
+            ids = self.preview({'count': 2, 'subtypes': [expected[0]], 'missed': [expected[0]]})
+            session = self.assign(extras=[{'purpose': 'support', 'problem_ids': [i]} for i in ids])
+            self.solve(session, wrong=wrong, days_ago=days_ago)
+            self.assertIn(expected, self.suggested())
+        self.assertEqual(len(self.candidates('check')), 8)
+        weak = {w['problem_subtype']: (w['total'], w['extra_total'], w['extra_correct']) for w in self.report(13, 0)['weak']}
+        self.assertEqual(weak, {'A': (0, 2, 2), 'B': (0, 2, 1)})
 
     def test_실수였으면_2문제를_맞히면_끝난다(self):
         first = self.assign(progress=self.progress(1, ['A']))
@@ -430,7 +454,7 @@ class TeachingTests(TestCase):
             self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
         again = self.assign_extra('support', 2)
         self.solve(again, wrong=[1])
-        self.assertEqual(self.suggested(), [('A', 'support', True, 3)])   # 새로 틀린 이유는 아직 모른다
+        self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
         self.mark(again, 'calc')
         self.assertEqual(self.suggested(), [('A', 'support', True, 2)])
         self.solve(self.assign_extra('support', 2))
@@ -524,7 +548,7 @@ class TeachingTests(TestCase):
         first = self.assign(progress=self.progress(4, ['A']))
         self.solve(first, wrong=[0, 1], days_ago=10)
         self.mark(first, 'concept')
-        self.solve(self.assign_extra('support', 3), wrong=[2], days_ago=5)
+        self.solve(self.assign_extra('support', 2), days_ago=5)
         self.solve(self.assign_extra('check', 2), days_ago=0)
         path = f'teacher/students/{self.student.id}'
         goal = self.call(self.teacher, 'post', f'{path}/goals', {
@@ -537,8 +561,8 @@ class TeachingTests(TestCase):
         weak, = now['weak']
         self.assertEqual((weak['wrong'], weak['total'], weak['state'], [m['reason'] for m in weak['mistakes']]),
                          (2, 4, 'done', ['A 실수']))
-        self.assertEqual((weak['causes'], weak['extra_total'], weak['extra_correct']), ({'concept': 2}, 5, 4))
-        self.assertEqual((before['weak'][0]['state'], before['weak'][0]['extra_total']), ('check', 3))
+        self.assertEqual((weak['causes'], weak['extra_total'], weak['extra_correct']), ({'concept': 2}, 4, 4))
+        self.assertEqual((before['weak'][0]['state'], before['weak'][0]['extra_total']), ('check', 2))
         self.assertEqual((before['finished'], self.report(0, 0)['units']), ([], []))
         self.call(self.teacher, 'post', f'{path}/reports', {
             'start_date': str(self.today), 'end_date': str(self.today - timedelta(days=1))}, 400)
