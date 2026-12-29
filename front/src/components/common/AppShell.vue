@@ -31,7 +31,8 @@ async function logout() {
 <template>
   <div class="app-shell">
     <header class="app-topbar">
-      <Logo />
+      <!-- 선생님 계정은 라우터가 '/'에서 학생 목록으로 보낸다. -->
+      <router-link to="/" class="app-home" aria-label="MathCoach 메인 화면으로"><Logo /></router-link>
       <button class="app-logout" @click="logout">로그아웃</button>
     </header>
 

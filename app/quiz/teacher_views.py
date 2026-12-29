@@ -11,7 +11,8 @@ from rest_framework.views import APIView
 from .figures import figure_fields
 from .models import Homework, Problem, SessionProblem, SessionResult, StudyReport, UnitGoal
 from .teaching import (
-    EXTRA, LEVELS, candidates, create_homework, new_problems, pick_progress, report_data, suggestions, unit_list,
+    EXTRA, LEVELS, candidates, create_homework, new_problems, pick_progress, report_data, retries, suggestions,
+    unit_list,
 )
 
 User = get_user_model()
@@ -172,6 +173,7 @@ class HomeworkDetailView(TeacherView):
         homework = get_object_or_404(homeworks_of_all(), id=homework_id)
         session = homework.session
         results = {r.problem_id: r for r in SessionResult.objects.filter(session=session)}
+        again = retries(session)
         problems = []
         for sp in session.session_problems.select_related('problem').order_by('order_index'):
             p, r = sp.problem, results.get(sp.problem_id)
@@ -185,6 +187,7 @@ class HomeworkDetailView(TeacherView):
                 'result_id':   r.id if r else None,
                 'mistake_type': r.mistake_type if r else '',
                 'mistake':     p.wrong_reasons.get(r.student_answer, '') if r and not r.is_correct else '',
+                'retry':       again.get(p.id),
             })
         return ok({
             **homework_summary(homework), 'student_id': session.user_id,
