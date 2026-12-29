@@ -129,11 +129,16 @@ def mistakes(tries, limit):
     return sorted(rows, key=lambda r: not r['reason'])[:limit]
 
 
-def suggestions(user):
-    """다음 숙제에 넣을 보충과 확인 후보. 이미 숙제로 나간 유형은 뺀다."""
-    waiting = set(SessionProblem.objects.filter(
+def waiting_extras(user):
+    """보충이나 확인 문제를 숙제로 냈고 아직 제출하지 않은 유형. {(중단원, 유형)}"""
+    return set(SessionProblem.objects.filter(
         session__user=user, session__homework__isnull=False, session__status='in_progress', purpose__in=EXTRA,
     ).values_list('problem__chapter_middle', 'problem__problem_subtype'))
+
+
+def suggestions(user):
+    """다음 숙제에 넣을 보충과 확인 후보. 이미 숙제로 나간 유형은 뺀다."""
+    waiting = waiting_extras(user)
     used, today, rows = used_ids(user), timezone.localdate(), []
     for key, s in subtype_states(user).items():
         if s['state'] not in EXTRA or key in waiting:
@@ -194,6 +199,27 @@ def retries(session):
             count -= 1
         last = results[count - 1].session
         rows[problem_id] = {'count': count, 'solved': solved, 'day': _day(last.completed_at or last.created_at)}
+    return rows
+
+
+def unsolved(user):
+    """숙제(세션)마다 틀린 문제 중 아직 다시 맞히지 못한 문제 수. 오답 노트처럼 마지막에 푼 결과로 본다."""
+    rows = list(SessionResult.objects.filter(session__user=user).order_by('id').values_list(
+        'session_id', 'problem_id', 'is_correct'))
+    latest = {problem_id: is_correct for _, problem_id, is_correct in rows}
+    return Counter(session_id for session_id, problem_id, is_correct in rows if not is_correct and not latest[problem_id])
+
+
+def homework_subtypes(user, problems):
+    """숙제에 나온 유형마다 지금까지의 기록. given은 보충(확인) 문제를 이미 숙제로 냈는지"""
+    states, waiting = subtype_states(user), waiting_extras(user)
+    rows = []
+    for key in dict.fromkeys((p.chapter_middle, p.problem_subtype) for p in problems):
+        state = states.get(key, {'state': 'ok', 'tries': []})
+        rows.append({
+            'chapter_middle': key[0], 'problem_subtype': key[1], 'state': state['state'], 'given': key in waiting,
+            'total': len(state['tries']), 'wrong': len(wrong_of(state['tries'])),
+        })
     return rows
 
 
