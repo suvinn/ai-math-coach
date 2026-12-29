@@ -178,6 +178,25 @@ def unit_list(user):
     return [{**unit, 'subtypes': list(unit['subtypes'].values())} for unit in units.values()]
 
 
+def retries(session):
+    """숙제에서 틀린 문제마다 그 뒤에 다시 푼 기록. {문제 번호: {count, solved, day}}, 다시 풀지 않은 문제는 없다.
+    solved는 오답 노트처럼 마지막에 맞혔는지이다. 맞혔으면 count와 day는 맞힌 때까지만 세서, 맞힌 뒤에 더 푼 것은 넣지 않는다."""
+    wrong = dict(session.results.filter(is_correct=False).values_list('problem_id', 'id'))
+    tries = {}
+    for r in SessionResult.objects.filter(
+            session__user=session.user_id, problem_id__in=wrong).select_related('session').order_by('id'):
+        if r.id > wrong[r.problem_id]:
+            tries.setdefault(r.problem_id, []).append(r)
+    rows = {}
+    for problem_id, results in tries.items():
+        count, solved = len(results), results[-1].is_correct
+        while solved and count > 1 and results[count - 2].is_correct:
+            count -= 1
+        last = results[count - 1].session
+        rows[problem_id] = {'count': count, 'solved': solved, 'day': _day(last.completed_at or last.created_at)}
+    return rows
+
+
 def readiness(state):
     """유형 하나가 얼마나 어려운 문제를 풀 준비가 됐는지. 클수록 어려운 문제를 준다.
     마지막에 푼 새 문제를 맞혔으면 그보다 한 단계 위, 틀렸으면 한 단계 아래, 실수로 틀렸으면 그대로. 처음 내는 유형은 0"""

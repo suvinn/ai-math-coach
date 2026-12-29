@@ -449,6 +449,31 @@ class TeachingTests(TestCase):
         row, = self.detail()['suggestions']
         self.assertEqual((row['wrong'], row['total'], [m['reason'] for m in row['mistakes']]), (2, 2, ['A 실수'] * 2))
 
+    def test_숙제_결과에_다시_푼_횟수와_결과를_보여_준다(self):
+        def rows():
+            data = self.call(self.teacher, 'get', f'teacher/homework/{first.homework.id}')['problems']
+            return [p['retry'] and (p['retry']['count'], p['retry']['solved'], (self.today - p['retry']['day']).days) for p in data]
+
+        def again(problem_id, wrong, days_ago):
+            made = self.call(self.api, 'post', 'quiz/sessions', {
+                'problem_ids': [problem_id], 'parent_session_id': first.id}, 201)
+            self.solve(QuizSession.objects.get(id=made['session_id']), wrong=[0] if wrong else [], days_ago=days_ago)
+
+        first = self.assign(progress=['A0', 'A1', 'A2'])
+        self.assertEqual(rows(), [None] * 3)                       # 아직 제출하지 않았다
+        self.solve(first, wrong=[0, 1], days_ago=6)
+        self.assertEqual(rows(), [None] * 3)
+        again('A0', True, 5)
+        self.assertEqual(rows(), [(1, False, 5), None, None])
+        again('A0', False, 4)
+        self.assertEqual(rows(), [(2, True, 4), None, None])
+        again('A0', False, 3)                                      # 맞힌 뒤에 더 푼 것은 세지 않는다
+        self.assertEqual(rows(), [(2, True, 4), None, None])
+        again('A0', True, 2)                                       # 다시 틀리면 오답 노트로 돌아간다
+        self.assertEqual(rows(), [(4, False, 2), None, None])
+        again('A0', False, 1)
+        self.assertEqual(rows(), [(5, True, 1), None, None])
+
     def test_선생님이_고른_문제만_나간다(self):
         self.solve(self.assign(progress=self.progress(1, ['A'])), wrong=[0])
         ids = self.candidates('support')
