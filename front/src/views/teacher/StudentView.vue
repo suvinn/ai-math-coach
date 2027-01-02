@@ -5,13 +5,14 @@ import api, { unwrap } from '@/api'
 import { useToast } from '@/composables/useToast'
 import AppShell from '@/components/common/AppShell.vue'
 import MistakeExample from '@/components/quiz/MistakeExample.vue'
+import GoalPlanner from '@/components/teacher/GoalPlanner.vue'
 import MistakeTypePicker from '@/components/teacher/MistakeTypePicker.vue'
 import SubtypeList from '@/components/teacher/SubtypeList.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
 import WdsIcon from '@/components/common/WdsIcon.vue'
 import { chapterName } from '@/utils/chapter'
 import { isoDay, shortDate } from '@/utils/date'
-import { currentGoal, newSubtypes } from '@/utils/homework'
+import { goalPlan, newSubtypes } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
@@ -41,27 +42,26 @@ async function save(request) {
 }
 
 // ── 진도 목표 ──
-const goalUnit = ref('')
-const goalDate = ref(isoDay(14))
-const unitsWithoutGoal = computed(() => student.value.units.filter(
-  (u) => !student.value.goals.some((g) => g.chapter_middle === u.chapter_middle && g.chapter_major === u.chapter_major)
-))
-const current = computed(() => currentGoal(student.value.goals, student.value.units))
+const planning = ref(false)
+const plan = computed(() => goalPlan(student.value.goals, student.value.units, student.value.homeworks))
+const supports = computed(() => student.value.suggestions.filter((s) => s.ready).reduce((sum, s) => sum + s.count, 0))
 
-function goalText(g) {
-  if (g.finished_on) return `${shortDate(g.finished_on)}에 마침`
+/** 목표마다 마치기까지 남은 것. 모든 유형을 풀고 보충과 확인도 끝나면 마칠 수 있다. */
+function goalLeft(g) {
   const unit = student.value.units.find((u) => u.chapter_major === g.chapter_major && u.chapter_middle === g.chapter_middle)
-  const left = unit ? newSubtypes(unit).length : 0
-  return `${shortDate(g.due_date)}까지 · ${left ? `안 낸 유형 ${left}개` : '모든 유형을 한 번씩 냈어요'}`
+  if (!unit) return '앱에 없는 단원이에요'
+  const count = (test) => unit.subtypes.filter(test).length
+  const unsolved = count((s) => s.given && !s.solved)
+  const extra = count((s) => ['support', 'check'].includes(s.state))
+  return [
+    newSubtypes(unit).length && `안 낸 유형 ${newSubtypes(unit).length}개`,
+    unsolved && `안 푼 유형 ${unsolved}개`,
+    extra && `보충·확인할 유형 ${extra}개`,
+  ].filter(Boolean).join(', ')
 }
 
-async function addGoal() {
-  const u = unitsWithoutGoal.value[goalUnit.value]
-  if (!u || !goalDate.value) return showToast('단원과 날짜를 골라 주세요', 'negative', 'circle-exclamation')
-  await save(api.post(`/teacher/students/${student.value.id}/goals`, {
-    chapter_major: u.chapter_major, chapter_middle: u.chapter_middle, due_date: goalDate.value,
-  }))
-  goalUnit.value = ''
+async function saveGoals(rows) {
+  if (await save(api.post(`/teacher/students/${student.value.id}/goals`, rows))) planning.value = false
 }
 
 // ── 숙제 ──
@@ -146,17 +146,18 @@ async function makeReport() {
 
       <section class="list-section">
         <h2 class="section-title">진도 목표</h2>
-        <p v-if="current" class="pace">
-          <b>{{ chapterName(current.chapter_middle) }}</b><br />
-          <template v-if="current.late">목표 날짜가 지났고 안 낸 유형이 {{ current.perHomework }}개 남았어요.</template>
-          <template v-else>목표 날짜까지 숙제를 {{ current.homeworks }}번 낼 수 있어요. 숙제마다 {{ current.perHomework }}유형씩 내면 맞아요.</template>
+        <p v-if="plan" class="pace">
+          다음 숙제에 <b>새 유형 {{ plan.need }}개</b><template v-if="supports">와 <b>보충 {{ supports }}문제</b></template>를 내면 돼요.
+          <template v-if="plan.late.length"><br /><span class="late">{{ plan.late.map((g) => chapterName(g.chapter_middle)).join(', ') }}: 날짜에 맞추려면 이미 다 냈어야 해요. 밀린 유형까지 넣은 수예요.</span></template>
+          <template v-if="plan.last.times"><br />{{ shortDate(plan.last.due_date) }}까지 숙제를 {{ plan.last.times }}번 낼 수 있어요.</template>
         </p>
-        <p v-else-if="!student.goals.length" class="none">소단원을 마칠 날짜를 정하면, 숙제마다 몇 문제씩 내야 하는지 계산해 숙제 내기에 미리 넣어 둬요.</p>
+        <p v-else-if="!student.goals.length" class="none">끝낼 날짜를 정하면 소단원마다 마칠 날짜를 화·토 숙제에 맞춰 나누고, 숙제 내기에 유형 수를 미리 넣어 둬요.</p>
         <ul v-if="student.goals.length" class="list">
           <li v-for="g in student.goals" :key="g.id" class="list-row goal">
             <span class="list-main">
               <span class="list-title">{{ chapterName(g.chapter_middle) }}</span>
-              <span class="list-sub">{{ goalText(g) }}</span>
+              <span class="list-sub">{{ g.finished_on ? `${shortDate(g.finished_on)}에 마침` : `${shortDate(g.due_date)}까지` }}<template v-if="!g.finished_on && goalLeft(g)"> · {{ goalLeft(g) }}</template></span>
+              <span v-if="!g.finished_on && !goalLeft(g)" class="left">모두 풀고 보충도 끝났어요. 마칠 수 있어요.</span>
             </span>
             <button class="text-btn" @click="save(api.patch(`/teacher/goals/${g.id}`, { finished: !g.finished_on }))">
               {{ g.finished_on ? '마침 취소' : '마쳤어요' }}
@@ -164,14 +165,8 @@ async function makeReport() {
             <button v-if="!g.finished_on" class="text-btn text-btn--quiet" @click="save(api.delete(`/teacher/goals/${g.id}`))">지우기</button>
           </li>
         </ul>
-        <div v-if="unitsWithoutGoal.length" class="form">
-          <select v-model="goalUnit" class="input" aria-label="목표 단원">
-            <option value="" disabled>단원 고르기</option>
-            <option v-for="(u, i) in unitsWithoutGoal" :key="u.chapter_middle" :value="i">{{ chapterName(u.chapter_middle) }}</option>
-          </select>
-          <input v-model="goalDate" class="input" type="date" aria-label="마칠 날짜" />
-          <WdsButton variant="secondary" @click="addGoal">목표 넣기</WdsButton>
-        </div>
+        <button v-if="student.goals.length" class="text-btn" :aria-expanded="planning" @click="planning = !planning">{{ planning ? '접기' : '날짜 다시 나누기' }}</button>
+        <GoalPlanner v-if="planning || !student.goals.length" :student="student" @save="saveGoals" />
       </section>
 
       <section class="list-section">
@@ -209,6 +204,7 @@ async function makeReport() {
 .pace { margin: 0 0 12px; font: var(--weight-regular) 15px/1.6 var(--font-sans); }
 .pace b { font-weight: var(--weight-semibold); }
 .suggestion { align-items: flex-start; }
+.late { color: var(--status-negative); }
 .goal { gap: 8px; }
 .form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 12px; }
 .form > :last-child { grid-column: 1 / -1; }

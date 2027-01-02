@@ -1,5 +1,6 @@
 """선생님 화면. 관리자 계정(is_staff)만 쓸 수 있다."""
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -126,6 +127,15 @@ class HomeworkSerializer(serializers.Serializer):
     extras   = ExtraSerializer(many=True, required=False, max_length=MAX_PROGRESS + 20)
 
 
+class AgainSerializer(serializers.Serializer):
+    due_date = serializers.DateField()
+
+    def validate_due_date(self, day):
+        if day < timezone.localdate():
+            raise serializers.ValidationError('지난 날짜')
+        return day
+
+
 def problem_card(p):
     """선생님이 내기 전에 읽어 보는 문제"""
     return {
@@ -204,6 +214,19 @@ class HomeworkDetailView(TeacherView):
             'subtypes': homework_subtypes(session.user, [sp.problem for sp in given]),
         })
 
+    def patch(self, request, homework_id):
+        """재출제: 아직 제출하지 않은 숙제를 마감일만 바꿔 다시 낸다. 문제와 풀던 답은 그대로 둔다."""
+        homework = get_object_or_404(homeworks_of_all(), id=homework_id)
+        data = AgainSerializer(data=request.data)
+        if not data.is_valid():
+            return error('마감 날짜를 오늘이나 그 뒤로 골라 주세요.')
+        # 그사이 학생이 제출했으면 바꾸지 않는다.
+        if not Homework.objects.filter(id=homework.id, session__status='in_progress').update(**data.validated_data):
+            return error('이미 제출한 숙제는 다시 낼 수 없어요.')
+        homework.refresh_from_db(fields=['due_date'])
+        notify_homework(homework, again=True)
+        return ok({'due_date': homework.due_date, 'notice': homework.notice})
+
     def delete(self, request, homework_id):
         homework = get_object_or_404(homeworks_of_all(), id=homework_id)
         if homework.session.status == 'completed':
@@ -237,17 +260,24 @@ class GoalSerializer(serializers.ModelSerializer):
 
 
 class GoalCreateView(TeacherView):
+    """소단원마다 마칠 날짜를 한 번에 저장한다. 이미 있는 목표는 날짜만 바꾼다."""
+
+    @transaction.atomic
     def post(self, request, student_id):
         student = self.student(student_id)
-        data = GoalSerializer(data=request.data)
+        data = GoalSerializer(data=request.data, many=True, allow_empty=False, max_length=50)
         if not data.is_valid():
             return error('단원과 날짜를 골라 주세요.')
-        values = data.validated_data
-        unit = {'chapter_major': values['chapter_major'], 'chapter_middle': values['chapter_middle']}
-        if not Problem.objects.filter(is_quizable=True, **unit).exists():
+        units = set(Problem.objects.filter(is_quizable=True).values_list('chapter_major', 'chapter_middle').distinct())
+        if any((g['chapter_major'], g['chapter_middle']) not in units for g in data.validated_data):
             return error('앱에 없는 단원이에요.')
-        goal, _ = UnitGoal.objects.update_or_create(student=student, **unit, defaults={'due_date': values['due_date']})
-        return ok(GoalSerializer(goal).data, status.HTTP_201_CREATED)
+        goals = [
+            UnitGoal.objects.update_or_create(
+                student=student, chapter_major=g['chapter_major'], chapter_middle=g['chapter_middle'],
+                defaults={'due_date': g['due_date']})[0]
+            for g in data.validated_data
+        ]
+        return ok(GoalSerializer(goals, many=True).data, status.HTTP_201_CREATED)
 
 
 class GoalDetailView(TeacherView):

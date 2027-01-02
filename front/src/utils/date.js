@@ -11,9 +11,12 @@ export function shortDate(value, weekday = true) {
   return `${d.getMonth() + 1}월 ${d.getDate()}일${weekday ? ` (${WEEKDAYS[d.getDay()]})` : ''}`
 }
 
-// 날짜 입력칸에 넣는 '2027-01-07'. days는 오늘에서 며칠 뒤인지
-export function isoDay(days = 0) {
-  const d = new Date()
+// 날짜 입력칸에 넣는 '2027-01-07'. days는 from(처음에는 지금)에서 며칠 뒤인지
+export function isoDay(days = 0, from = new Date()) {
+  const d = new Date(from)
   d.setDate(d.getDate() + days)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+// '2027-01-07'에서 며칠 뒤
+export const addDays = (day, days) => isoDay(days, `${day}T00:00:00`)

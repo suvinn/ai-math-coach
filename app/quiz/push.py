@@ -65,12 +65,12 @@ def send(subscription, title, body):
     return False
 
 
-def notify_homework(homework):
-    """새 숙제를 알리고 결과를 숙제에 적는다. sent: 한 기기라도 보냄, failed: 보내지 못함, off: 학생이 켜지 않음"""
+def notify_homework(homework, again=False):
+    """새 숙제나 다시 낸 숙제(again)를 알리고 결과를 숙제에 적는다. sent: 한 기기라도 보냄, failed: 보내지 못함, off: 학생이 켜지 않음"""
     if not public_key():
         return
     session, due = homework.session, homework.due_date
-    title = f'새 숙제 {session.problem_count}문제'
+    title = f"{'다시 낸' if again else '새'} 숙제 {session.problem_count}문제"
     body = f'{due.month}월 {due.day}일 ({DAYS[due.weekday()]})까지예요. 눌러서 시작해요.'
     results = [send(s, title, body) for s in PushSubscription.objects.filter(user=session.user_id)]
     homework.notice = 'off' if not results else 'sent' if any(results) else 'failed'
