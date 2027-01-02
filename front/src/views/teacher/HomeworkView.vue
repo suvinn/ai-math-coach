@@ -6,15 +6,17 @@ import { useToast } from '@/composables/useToast'
 import FocusShell from '@/components/common/FocusShell.vue'
 import TypeResult from '@/components/teacher/TypeResult.vue'
 import WdsButton from '@/components/common/WdsButton.vue'
-import { shortDate } from '@/utils/date'
-import { NOTICE, RETRY_LABEL, TYPE_GROUPS, groupByType, retryState } from '@/utils/homework'
+import { isoDay, shortDate } from '@/utils/date'
+import { NOTICE, RETRY_LABEL, TYPE_GROUPS, groupByType, nextClassDay, retryState } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
 const { toast, showToast } = useToast()
 
 const homework = ref(null)
-const confirming = ref(false)
+const asking = ref('')       // 아래에 펼친 것: again(재출제), remove(취소)
+const busy = ref(false)
+const dueDate = ref(nextClassDay())
 
 onMounted(async () => {
   try {
@@ -40,6 +42,20 @@ const summary = computed(() => {
 
 function goBack() {
   router.push(homework.value ? `/teacher/students/${homework.value.student_id}` : '/teacher')
+}
+
+/** 재출제: 문제와 풀던 답은 그대로 두고 마감일만 바꿔 다시 낸다. */
+async function giveAgain() {
+  busy.value = true
+  try {
+    Object.assign(homework.value, unwrap(await api.patch(`/teacher/homework/${homework.value.id}`, { due_date: dueDate.value })))
+    asking.value = ''
+    showToast(`${shortDate(dueDate.value)}까지 다시 냈어요`)
+  } catch (e) {
+    showToast(e?.response?.data?.message || '다시 내지 못했어요', 'negative', 'circle-exclamation')
+  } finally {
+    busy.value = false
+  }
 }
 
 async function remove() {
@@ -82,11 +98,22 @@ async function remove() {
       </section>
 
       <div v-if="!done" class="remove">
-        <button v-if="!confirming" class="text-btn text-btn--quiet" @click="confirming = true">숙제 취소하기</button>
+        <template v-if="!asking">
+          <WdsButton block @click="asking = 'again'">재출제하기</WdsButton>
+          <button class="text-btn text-btn--quiet" @click="asking = 'remove'">숙제 취소하기</button>
+        </template>
+        <template v-else-if="asking === 'again'">
+          <p class="line">같은 {{ homework.total }}문제를 마감일만 바꿔 다시 내요. 풀던 답은 그대로 남아요.</p>
+          <label class="line due">언제까지<input v-model="dueDate" class="input" type="date" :min="isoDay()" /></label>
+          <div class="foot-row">
+            <WdsButton variant="secondary" @click="asking = ''">그대로 두기</WdsButton>
+            <WdsButton :disabled="busy || !dueDate" @click="giveAgain">다시 내기</WdsButton>
+          </div>
+        </template>
         <template v-else>
           <p class="line">학생이 풀던 답도 함께 사라져요. 취소할까요?</p>
           <div class="foot-row">
-            <WdsButton variant="secondary" @click="confirming = false">그대로 두기</WdsButton>
+            <WdsButton variant="secondary" @click="asking = ''">그대로 두기</WdsButton>
             <WdsButton variant="secondary" @click="remove">숙제 취소</WdsButton>
           </div>
         </template>
@@ -112,5 +139,6 @@ async function remove() {
 .right { margin-top: 20px; }
 .right > summary { min-height: 44px; cursor: pointer; font: var(--weight-medium) 15px/44px var(--font-sans); color: var(--label-alternative); }
 .line { margin: 0; font: var(--weight-regular) 14px/1.8 var(--font-sans); color: var(--label-alternative); }
+.due { display: flex; flex-direction: column; gap: 4px; width: 100%; }
 .remove { padding: 24px 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 </style>

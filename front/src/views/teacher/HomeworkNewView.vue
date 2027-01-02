@@ -10,8 +10,8 @@ import CountStepper from '@/components/teacher/CountStepper.vue'
 import ProblemCard from '@/components/teacher/ProblemCard.vue'
 import SubtypeLine from '@/components/teacher/SubtypeLine.vue'
 import { chapterName } from '@/utils/chapter'
-import { isoDay, shortDate } from '@/utils/date'
-import { DEFAULT_RATIOS, LEVELS, MAX_COUNT, MISSED_COUNT, currentGoal, loadRatios, ratioSum, saveRatios } from '@/utils/homework'
+import { shortDate } from '@/utils/date'
+import { DEFAULT_RATIOS, LEVELS, MAX_COUNT, MISSED_COUNT, goalPlan, loadRatios, nextClassDay, ratioSum, saveRatios } from '@/utils/homework'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,11 +29,11 @@ onMounted(async () => {
     const data = unwrap(await api.get(path))
     extras.value = data.suggestions.filter((s) => s.count).map((s) => ({ ...s, open: false, shown: [], rest: [], picked: [] }))
     units.value = data.units.map((u) => ({ ...u, typed: null, open: false, subtypes: u.subtypes.map((s) => ({ ...s, on: false, missed: false })) }))
-    goal.value = currentGoal(data.goals, units.value)
-    if (goal.value) {
-      toggleUnit(goal.value.unit)
-      goal.value.unit.typed = goal.value.perHomework
-    }
+    plan.value = goalPlan(data.goals, units.value, data.homeworks)
+    plan.value?.picks.forEach(({ unit, count }) => {
+      toggleUnit(unit)
+      unit.typed = count
+    })
     ready.value = true
   } catch (e) {
     fail(e, '학생 기록을 불러오지 못했어요')
@@ -42,7 +42,7 @@ onMounted(async () => {
 
 // ── 1단계: 범위와 난이도 ──
 const units = ref([])        // 유형의 on은 고른 유형인지, missed는 종이 시험에서 틀렸는지, 소단원의 typed는 직접 정한 문제 수(null이면 고른 유형 수)
-const goal = ref(null)       // 지금 맞춰 나갈 진도 목표
+const plan = ref(null)       // 진도 목표에 맞춰 이번에 낼 유형 수
 const difficulty = ref('중')
 const ratios = ref(loadRatios())   // 난이도를 고르면 하, 중, 상을 섞는 비율
 const editing = ref(false)
@@ -126,7 +126,7 @@ async function next() {
 }
 
 // ── 2단계: 뽑힌 문제 ──
-const dueDate = ref(isoDay(3))
+const dueDate = ref(nextClassDay())
 const problems = ref([])
 const pools = {}             // 유형마다 아직 내지 않은 문제. 처음 바꿀 때 불러온다
 
@@ -267,8 +267,8 @@ onBeforeRouteLeave(() => {
       <p class="note block">
         종이 시험에서 틀린 유형은 '유형 보기'에서 '시험 틀림'을 눌러 주세요. 난이도와 상관없이 하 1문제, 중 1문제가 나가요.
       </p>
-      <p v-if="goal" class="note block">
-        진도 목표에 맞춰 {{ chapterName(goal.chapter_middle) }} {{ goal.perHomework }}문제를 골라 두었어요. 바꿔도 돼요.
+      <p v-if="plan" class="note block">
+        진도 목표에 맞춰 {{ plan.picks.map((p) => `${chapterName(p.unit.chapter_middle)} ${p.count}문제`).join(', ') }}를 골라 두었어요. 바꿔도 돼요.
       </p>
 
       <h2 class="section-title">난이도</h2>

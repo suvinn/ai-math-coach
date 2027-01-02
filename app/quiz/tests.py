@@ -553,8 +553,8 @@ class TeachingTests(TestCase):
         self.solve(self.assign_extra('support', 2), days_ago=5)
         self.solve(self.assign_extra('check', 2), days_ago=0)
         path = f'teacher/students/{self.student.id}'
-        goal = self.call(self.teacher, 'post', f'{path}/goals', {
-            'chapter_major': '부등식', 'chapter_middle': '일차부등식', 'due_date': str(self.today)}, 201)
+        goal, = self.call(self.teacher, 'post', f'{path}/goals', [{
+            'chapter_major': '부등식', 'chapter_middle': '일차부등식', 'due_date': str(self.today)}], 201)
         self.call(self.teacher, 'patch', f"teacher/goals/{goal['id']}", {'finished': True})
 
         now, before = self.report(13, 0), self.report(13, 1)
@@ -597,6 +597,35 @@ class TeachingTests(TestCase):
         waiting = self.assign(progress=self.progress(2, ['A']))
         self.call(self.teacher, 'delete', f'teacher/homework/{waiting.homework.id}')
         self.assertFalse(QuizSession.objects.filter(id=waiting.id).exists())
+
+    def test_안_한_숙제는_문제와_풀던_답을_두고_마감일만_바꿔_다시_낸다(self):
+        session = self.assign(progress=self.progress(3))
+        ids, path, later = self.ids(session), f'teacher/homework/{session.homework.id}', str(self.today + timedelta(days=4))
+        self.call(self.api, 'post', f'quiz/sessions/{session.id}/draft', {'problem_id': ids[0], 'user_answer': '①'})
+        Homework.objects.filter(session=session).update(due_date=self.today - timedelta(days=1))
+        for bad in ({}, {'due_date': str(self.today - timedelta(days=1))}):
+            self.call(self.teacher, 'patch', path, bad, 400)
+        self.call(self.api, 'patch', path, {'due_date': later}, 403)
+        self.call(self.teacher, 'patch', path, {'due_date': later})
+        row, = self.call(self.api, 'get', 'users/me/homework')
+        self.assertEqual((row['session_id'], str(row['due_date']), row['total'], row['answered']), (session.id, later, 3, 1))
+        self.assertEqual(self.ids(session), ids)
+        self.solve(session)
+        self.call(self.teacher, 'patch', path, {'due_date': str(self.today)}, 400)
+        self.assertEqual(str(Homework.objects.get(session=session).due_date), later)
+
+    def test_목표는_여러_소단원을_한_번에_정하고_하나라도_틀리면_저장하지_않는다(self):
+        _create_problem('다음 단원', chapter_middle='일차부등식의 활용')
+        path = f'teacher/students/{self.student.id}/goals'
+        def save(*rows, code=201):
+            self.call(self.teacher, 'post', path, [
+                {'chapter_major': '부등식', 'chapter_middle': m, 'due_date': d} for m, d in rows], code)
+            return [(g['chapter_middle'], str(g['due_date'])) for g in self.detail()['goals']]
+        first = [('일차부등식', '2027-01-09'), ('일차부등식의 활용', '2027-01-16')]
+        self.assertEqual(save(*first), first)
+        self.assertEqual(save(('일차부등식', '2027-01-12'), ('없는 단원', '2027-01-16'), code=400), first)
+        self.assertEqual(save(code=400), first)
+        self.assertEqual(save(('일차부등식', '2027-01-12')), [('일차부등식', '2027-01-12'), first[1]])
 
     def test_학생은_선생님_화면을_볼_수_없다(self):
         session = self.assign(progress=self.progress(1))
@@ -654,6 +683,13 @@ class PushTests(TestCase):
         device, message = self.webpush.call_args.args
         self.assertEqual((device['endpoint'], json.loads(message)),
                          (self.ENDPOINT, {'title': '새 숙제 1문제', 'body': '1월 1일 (금)까지예요. 눌러서 시작해요.'}))
+
+    def test_다시_낸_숙제도_알린다(self):
+        self.assertEqual(self.assign(), 'off')
+        self.turn_on()
+        homework, due = Homework.objects.get(), timezone.localdate()
+        data = self.teacher.patch(f'/api/v1/teacher/homework/{homework.id}', {'due_date': str(due)}, format='json').data['data']
+        self.assertEqual((data['notice'], json.loads(self.webpush.call_args.args[1])['title']), ('sent', '다시 낸 숙제 1문제'))
 
     def test_알림이_실패해도_숙제는_나간다(self):
         self.turn_on()

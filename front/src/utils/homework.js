@@ -1,9 +1,10 @@
 // 숙제와 진도 목표에 쓰는 계산
-import { isoDay } from './date'
+import { addDays, isoDay } from './date'
 
 export const MAX_COUNT = 50           // 한 숙제의 진도 문제 수. 서버의 MAX_PROGRESS와 같다
 export const MISSED_COUNT = 2   // 시험에서 틀린 유형에 내는 보충 문제 수(하 1, 중 1). app/quiz/teaching.py의 SUPPORT_LEVELS와 개수가 같다
-export const HOMEWORKS_PER_WEEK = 2   // 수업이 주 2회라 숙제도 주 2번 낸다
+export const CLASS_DAYS = [2, 6]   // 수업하는 요일(일요일이 0): 화, 토. 숙제도 이날 낸다
+export const CLASS_DAY_NAMES = '화·토'
 
 export const LEVELS = ['하', '중', '상']
 
@@ -39,16 +40,56 @@ export function saveRatios(ratios) {
 /** 아직 한 문제도 내지 않은 유형 */
 export const newSubtypes = (unit) => unit.subtypes.filter((s) => !s.given)
 
-/** 지금 맞춰 나갈 목표: 아직 마치지 않았고 안 낸 유형이 남은 것 중 날짜가 가장 이른 것.
- *  남은 날에 내는 숙제 수로 나누어 숙제마다 유형을 몇 개씩 내면 되는지 센다. */
-export function currentGoal(goals, units) {
-  const [goal] = goals.filter((g) => !g.finished_on).sort((a, b) => a.due_date.localeCompare(b.due_date))
+const isClassDay = (day) => CLASS_DAYS.includes(new Date(`${day}T00:00:00`).getDay())
+
+/** 그날 다음에 오는 수업일. 숙제는 수업일에 내고 다음 수업일까지 풀어 온다 */
+export function nextClassDay(day = isoDay()) {
+  do day = addDays(day, 1)
+  while (!isClassDay(day))
+  return day
+}
+
+/** 오늘부터 숙제를 낼 수업일 중, until까지 풀어 올 수 있는 날. 이미 숙제를 낸 날은 뺀다.
+ *  그날 냈거나 마감이 그다음 수업일이면(재출제한 것도) 그날 숙제를 낸 것으로 본다. */
+export function homeworkDays(until, homeworks = []) {
+  const days = []
+  for (let day = isClassDay(isoDay()) ? isoDay() : nextClassDay(); nextClassDay(day) <= until; day = nextClassDay(day)) {
+    if (!homeworks.some((h) => h.due_date === nextClassDay(day) || isoDay(0, h.created_at) === day)) days.push(day)
+  }
+  return days
+}
+
+/** 목표 날짜에 맞추려면 다음 숙제에 새 유형을 몇 개 내야 하는지. 안 낸 유형이 남은 목표가 없으면 null.
+ *  날짜가 이른 목표부터 남은 유형을 더해 가며 낼 수 있는 숙제 수로 나누고, 그중 가장 큰 수에 맞춘다.
+ *  late는 날짜에 맞추려면 이미 다 냈어야 하는 목표이고, picks는 소단원마다 낼 유형 수이다. */
+export function goalPlan(goals, units, homeworks) {
+  const active = goals.filter((g) => !g.finished_on && g.due_date).sort((a, b) => a.due_date.localeCompare(b.due_date))
     .map((g) => ({ ...g, unit: units.find((u) => u.chapter_major === g.chapter_major && u.chapter_middle === g.chapter_middle) }))
     .filter((g) => g.unit && newSubtypes(g.unit).length)
-  if (!goal) return null
-  const days = Math.round((new Date(goal.due_date) - new Date(isoDay())) / 86400000)
-  const homeworks = Math.max(1, Math.ceil((days * HOMEWORKS_PER_WEEK) / 7))
-  return { ...goal, late: days < 0, homeworks, perHomework: Math.ceil(newSubtypes(goal.unit).length / homeworks) }
+    .map((g) => ({ ...g, left: newSubtypes(g.unit).length, times: homeworkDays(g.due_date, homeworks).length }))
+  if (!active.length) return null
+  let sum = 0
+  const need = Math.max(...active.map((g) => Math.ceil((sum += g.left) / Math.max(1, g.times))))
+  let rest = Math.min(need, MAX_COUNT)
+  const picks = active.map((g) => {
+    const count = Math.min(g.left, rest)
+    rest -= count
+    return { unit: g.unit, count }
+  }).filter((p) => p.count)
+  return { need, picks, late: active.filter((g) => !g.times), last: active.at(-1) }
+}
+
+/** 소단원들을 until까지 마치도록 남은 유형 수에 맞춰 수업일에 나눈다. 낼 수 있는 숙제가 없으면 빈 목록 */
+export function spreadGoals(units, until, homeworks) {
+  const days = homeworkDays(until, homeworks)
+  if (!days.length) return []
+  const total = units.reduce((sum, u) => sum + newSubtypes(u).length, 0)
+  let sum = 0
+  return units.map((unit) => {
+    sum += newSubtypes(unit).length
+    const last = days[Math.ceil((sum * days.length) / total) - 1]   // 이 소단원의 마지막 유형을 내는 날
+    return { unit, chapter_major: unit.chapter_major, chapter_middle: unit.chapter_middle, due_date: nextClassDay(last) }
+  })
 }
 
 /** 새 숙제 알림의 결과. 알림을 보냈어도 학생이 봤는지는 알 수 없다 */
